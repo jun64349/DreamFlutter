@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { GoalsModule, type GoalScheduler } from "../src/modules/goals.ts";
@@ -96,6 +97,32 @@ test("ready Windows AppContainer runs existing Butterfly goals and schedules thr
 		assert.deepEqual(completed.state, { native: true });
 		const scheduleFile = completed.runs[0]?.sessionFile;
 		assert.ok(scheduleFile && (await readFile(scheduleFile, "utf8")).includes('"customType":"df.dshSession"'));
+		await t.test("the native DSH loop resumes Butterfly in the same session and refuses a confirmed write", async () => {
+			const file = "/workspace/outbox/lifecycle.txt";
+			const args = { file_path: file, content: "原生任务进度" };
+			let atCheckpoint = false;
+			fixture.respond(fauxAssistantMessage(fauxToolCall("write", args), { stopReason: "toolUse" }), async (_input, options) => {
+				atCheckpoint = true;
+				await delay(30_000, undefined, { signal: options?.signal });
+				return fauxAssistantMessage("中断前的回复不会交付");
+			});
+			await fixture.send(creator, { id: "lifecycle", type: "prompt", message: "你好。" });
+			await fixture.waitFor(() => atCheckpoint, 6000);
+			assert.equal((await files.read(file)).data.toString("utf8"), args.content);
+			const slot = fixture.core.slot(creator);
+			const originalRun = slot.currentRun!.id;
+			await call("plugins.disable", { id: "butterfly" });
+			assert.equal(slot.running, false);
+			assert.equal(fixture.core.runs.get(originalRun)?.status, "aborted");
+			fixture.respond(fauxAssistantMessage(fauxToolCall("write", args), { stopReason: "toolUse" }), fauxAssistantMessage("使用已有文件，继续这项工作。"));
+			await call("plugins.enable", { id: "butterfly" });
+			assert.deepEqual(await call("butterfly.recovery", {}), { items: [] });
+			await fixture.waitFor(() => settledCount(fixture.records(creator)) === 3, 6000);
+			assert.equal(slot.info().sessionFile, conversationFile);
+			const rows = fixture.records(creator).filter(record => record.type === "tool_execution_end" && record.toolName === "write");
+			assert.deepEqual(rows.map(row => row.isError), [false, true]);
+			assert.match(JSON.stringify(rows.at(-1)), /已有完成回执/);
+		});
 		fixture.core.db.run("INSERT INTO schedule_runs(id,schedule_id,trigger_key,version,status,ended_at) VALUES(?,?,?,1,'failed',?)",
 			"native-patrol-input", schedule.id, "manual:native-patrol", Date.now());
 		fixture.respond(fauxAssistantMessage([fauxToolCall("patrol_update_log", { status: "handled", note: "核对了失败记录" })],

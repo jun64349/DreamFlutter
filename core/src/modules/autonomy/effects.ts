@@ -41,4 +41,9 @@ export class AutonomyEffects {
 		this.db.run("UPDATE autonomy_effects SET state=?,receipt=?,updated_at=? WHERE key=? AND state='running'",
 			state, receipt, Date.now(), key);
 	}
+
+	resolveUncertain(key: string, completed: boolean, receipt: string): void {
+		this.db.run("UPDATE autonomy_effects SET state=?,receipt=?,updated_at=? WHERE key=? AND state IN ('uncertain','running')",
+			completed ? "completed" : "failed", receipt, Date.now(), key);
+	}
 }

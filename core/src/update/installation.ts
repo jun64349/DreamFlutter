@@ -3,11 +3,18 @@ import { dirname, join, resolve } from "node:path";
 import { APP_ROOT } from "../paths.ts";
 import { CORE_VERSION } from "../core.ts";
 
-export interface BuildInfo { version: string; build: string; platform: string; arch: string; signed: boolean; }
+export interface BuildInfo { version: string; build: string; platform: string; arch: string; signed: boolean;
+  builtinModules?: readonly import("../dsh/plugins/catalog.ts").BuiltinModuleId[];
+}
 export function buildInfo(appRoot = APP_ROOT): BuildInfo {
   try {
     const data = JSON.parse(readFileSync(join(appRoot, "build-info.json"), "utf8"));
-    if (typeof data.version === "string" && typeof data.build === "string") return { ...data, signed: data.signed === true };
+    if (typeof data.version === "string" && typeof data.build === "string") {
+      const { builtinModules, ...info } = data;
+      return { ...info, signed: data.signed === true,
+        ...(Array.isArray(builtinModules) && builtinModules.every(id => id === "workbench" || id === "butterfly") && { builtinModules }),
+      };
+    }
   } catch { /* A source checkout has no generated build manifest. */ }
   return { version: CORE_VERSION, build: "development", platform: process.platform, arch: process.arch, signed: false };
 }

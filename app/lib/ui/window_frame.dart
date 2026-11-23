@@ -14,21 +14,17 @@ import 'butterfly_motion.dart';
 import 'agent_scope.dart';
 import 'keys.dart';
 import 'proto_icon.dart';
-import 'sidebar.dart' show sidebarGoalStatuses;
+import 'sidebar.dart' show openSidebarWorkspaceMenu, sidebarGoalStatuses, workspaceMenu;
 import 'onboarding_tour.dart';
-
-/// The workspace menu of the title bar; the sidebar's switch button and
-/// Ctrl+O open the same menu (0.4: where to switch workspaces must be obvious).
-final workspaceMenu = MenuController();
 
 /// Opens the workspace menu, showing the workbench first when another page is up.
 void openWorkspaceMenu(AgentController agent) {
   final main = agent.main;
   if (main.section != AppSection.chat) {
     main.showSection(AppSection.chat);
-    WidgetsBinding.instance.addPostFrameCallback((_) => workspaceMenu.open());
+    WidgetsBinding.instance.addPostFrameCallback((_) => openSidebarWorkspaceMenu());
   } else {
-    workspaceMenu.open();
+    openSidebarWorkspaceMenu();
   }
 }
 

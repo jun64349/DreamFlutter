@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createFauxCore, type FauxResponseStep } from "@earendil-works/pi-ai";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { buildCore } from "../src/app.ts";
-import type { Client, Core } from "../src/core.ts";
+import type { Client, Core, CoreOptions } from "../src/core.ts";
 import { Logger } from "../src/log.ts";
 import { RecordingNotifier } from "../src/notify.ts";
 import { corePaths } from "../src/paths.ts";
@@ -36,7 +36,7 @@ export interface TestCore {
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /** Fresh core on temp dirs, with a scripted faux model as the only model. */
-export async function startTestCore(existingDir?: string, options: { gatewayTransport?: Transport; platformMemory?: boolean; sandbox?: SandboxOptions; legacyData?: LegacyData; webSearch?: import("../src/web/deepseek.ts").DeepSeekWebOptions; patrolClock?: PatrolClock; personaClock?: () => number; selfwork?: SelfworkOptions; dshWorkbench?: boolean; dshStandardWorkbench?: boolean } = {}): Promise<TestCore> {
+export async function startTestCore(existingDir?: string, options: { gatewayTransport?: Transport; platformMemory?: boolean; sandbox?: SandboxOptions; legacyData?: LegacyData; webSearch?: import("../src/web/deepseek.ts").DeepSeekWebOptions; patrolClock?: PatrolClock; personaClock?: () => number; selfwork?: SelfworkOptions; dshWorkbench?: boolean; dshStandardWorkbench?: boolean; updates?: CoreOptions["updates"]; builtinModules?: CoreOptions["builtinModules"]; beforeStart?: (core: Core) => void } = {}): Promise<TestCore> {
 	const dir = existingDir ?? mkdtempSync(join(tmpdir(), "df-core-"));
 	const workspace = join(dir, "workspace");
 	const agentDir = join(dir, "agent");
@@ -76,8 +76,11 @@ export async function startTestCore(existingDir?: string, options: { gatewayTran
 		personaClock: options.personaClock,
 		selfwork: options.selfwork,
 		platformMemory: options.platformMemory,
+		updates: options.updates,
+		builtinModules: options.builtinModules,
 	});
 	core.settings.update({ defaultModel: "faux/faux-1", autoTitle: false, memoryAutoExtract: false });
+	options.beforeStart?.(core);
 	await core.start();
 	const messages: Record<string, unknown>[] = [];
 	const client = core.addClient((message) => messages.push(message));

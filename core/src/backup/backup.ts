@@ -4,6 +4,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { CORE_VERSION, RpcError, str, type Core, type CoreModule } from "../core.ts";
+import { ModuleConversations } from "../dsh/capabilities/conversation/index.ts";
 import { pidAlive, readInfo } from "../instance.ts";
 import { corePaths, type CorePaths } from "../paths.ts";
 import { MIGRATIONS } from "../schema.ts";
@@ -118,7 +119,7 @@ export class BackupModule implements CoreModule {
 		if (!existsSync(join(legacy.dataDir, "core.db")) || existsSync(join(legacy.dataDir, MOVED_MARKER))) return false;
 		// One that stopped before the switch (closed, cancelled, failed copying) starts over.
 		if (existsSync(this.migrationFile) && this.migrationState() !== "started") return false;
-		const used = this.core.db.get<{ n: number }>("SELECT (SELECT COUNT(*) FROM runs) + (SELECT COUNT(*) FROM memories) + (SELECT COUNT(*) FROM memory_items) + (SELECT COUNT(*) FROM gateway_channels) AS n");
+		const used = this.core.db.get<{ n: number }>("SELECT (SELECT COUNT(*) FROM runs) + (SELECT COUNT(*) FROM memories) + (SELECT COUNT(*) FROM memory_items) + (SELECT COUNT(*) FROM module_memory_items) + (SELECT COUNT(*) FROM gateway_channels) AS n");
 		return (used?.n ?? 0) === 0;
 	}
 
@@ -131,7 +132,7 @@ export class BackupModule implements CoreModule {
 		// Nothing starts here while the data moves in (apply holds this until the restart).
 		this.core.maintenance = "正在搬原来的数据";
 		try {
-			if (this.core.busySlots().length || !this.shouldMigrate(legacy)) {
+			if (this.busyConversations().length || !this.shouldMigrate(legacy)) {
 				this.core.maintenance = undefined;
 				return { skipped: true };
 			}
@@ -375,7 +376,7 @@ export class BackupModule implements CoreModule {
 		signal: AbortSignal;
 		step: (s: string) => void;
 	}): Promise<ExportResult> {
-		const busy = this.core.busySlots();
+		const busy = this.busyConversations();
 		if (busy.length) throw new RpcError("busy", `有 ${busy.length} 个任务正在运行，请等它结束或先停止，再备份。`);
 		const sandbox = this.core.module(WindowsAppContainerSandbox) ?? this.core.module(MacSeatbeltSandbox) ?? this.core.module(Sandbox);
 		const release = () => {
@@ -415,7 +416,7 @@ export class BackupModule implements CoreModule {
 		step: (s: string) => void,
 		options: { undo?: boolean; migratedFrom?: LegacyData; skipAutoBackup?: boolean; prefs?: Record<string, unknown> } = {},
 	): Promise<unknown> {
-		const busy = this.core.busySlots();
+		const busy = this.busyConversations();
 		if (busy.length) throw new RpcError("busy", `有 ${busy.length} 个任务正在运行，请等它结束或先停止，再恢复。`);
 		this.core.maintenance = "正在切换到备份的数据";
 		try {
@@ -479,6 +480,11 @@ export class BackupModule implements CoreModule {
 
 	// ---- overview and history ------------------------------------------------------------
 
+	private busyConversations(): string[] {
+		return [...this.core.busySlots().map(slot => slot.info().sessionName ?? slot.cwd),
+			...(this.core.module(ModuleConversations)?.activeModules() ?? [])];
+	}
+
 	private async overview(): Promise<Record<string, unknown>> {
 		const sessions = this.core.db.all<{ path: string }>("SELECT path FROM session_meta").map((r) => r.path);
 		const materials = this.core.db.all<{ path: string }>("SELECT path FROM materials WHERE path IS NOT NULL AND path != ''").map((r) => r.path);
@@ -487,7 +493,7 @@ export class BackupModule implements CoreModule {
 		const status = sandbox ? await Promise.resolve().then(() => sandbox.status()).catch(() => undefined) : undefined;
 		const history = this.history();
 		return {
-			busy: this.core.busySlots().map((s) => s.info().sessionName ?? s.cwd),
+			busy: this.busyConversations(),
 			estimate,
 			estimateText: formatBytes(estimate.data + estimate.sessions + estimate.materials),
 			materialsCount: materials.length,

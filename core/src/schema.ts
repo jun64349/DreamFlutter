@@ -786,4 +786,55 @@ export const MIGRATIONS: string[] = [
 	T122_MIGRATION,
 	T123_MIGRATION,
 	"ALTER TABLE selfwork_goals ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1));",
+	// 35: owned long-term memories for product modules. Legacy scopes stay in memory_items.
+	`
+	CREATE TABLE module_memory_items (
+		id TEXT PRIMARY KEY,
+		module_id TEXT NOT NULL CHECK(module_id <> ''),
+		resource_id TEXT NOT NULL DEFAULT '',
+		kind TEXT NOT NULL,
+		content TEXT NOT NULL,
+		updated_at INTEGER NOT NULL,
+		UNIQUE(module_id, resource_id, kind, content)
+	);
+	CREATE INDEX module_memory_owner ON module_memory_items(module_id, resource_id, updated_at);
+	`,
+	// 36: module-owned conversations, independent of runtime and workbench slots.
+	`
+	CREATE TABLE module_conversations (
+		id TEXT PRIMARY KEY,
+		module_id TEXT NOT NULL,
+		resource_id TEXT NOT NULL,
+		data_version INTEGER NOT NULL,
+		revision INTEGER NOT NULL DEFAULT 0,
+		UNIQUE(module_id, resource_id)
+	);
+	CREATE TABLE module_conversation_turns (
+		ordinal INTEGER PRIMARY KEY,
+		session_id TEXT NOT NULL REFERENCES module_conversations(id) ON DELETE CASCADE,
+		id TEXT NOT NULL,
+		text TEXT NOT NULL,
+		input TEXT NOT NULL,
+		answer TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL CHECK(status IN ('running','completed','cancelled','failed')),
+		error TEXT,
+		UNIQUE(session_id, id)
+	);
+	CREATE UNIQUE INDEX module_conversation_running ON module_conversation_turns(session_id) WHERE status = 'running';
+	CREATE INDEX module_conversation_order ON module_conversation_turns(session_id, ordinal);
+	CREATE TABLE module_conversation_events (
+		ordinal INTEGER PRIMARY KEY,
+		turn INTEGER NOT NULL REFERENCES module_conversation_turns(ordinal) ON DELETE CASCADE,
+		record TEXT NOT NULL
+	);
+	CREATE INDEX module_conversation_event_order ON module_conversation_events(turn, ordinal);
+	CREATE TABLE module_conversation_runtimes (
+		module_id TEXT PRIMARY KEY,
+		runtime_id TEXT NOT NULL,
+		runtime_version TEXT NOT NULL,
+		rejected_id TEXT,
+		rejected_version TEXT,
+		rejected_reason TEXT
+	);
+	`,
 ];

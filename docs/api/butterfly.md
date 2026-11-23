@@ -12,6 +12,34 @@
 
 备份带走工作文件和来源路径。盘根目录的归属和联网授权留在本安装。按「数据位置」搬迁沙箱后，新址使用标准工作区，原文件留在原处。 [工作区设置接口](storage-maintenance.md#sandboxsetgitcompatibility) [卸载中的归属核对](uninstall.md)
 
+## 停用与恢复
+
+用 `plugins.disable` 停用 `butterfly`。后台先挡住新的蝶君会话、排队工作、到期日程及审批，再请求中止其运行与作业，保留对话和会话中的工具记录。`plugins.enable` 启用后继续保存的任务。后台核对可辨认的持久回执或文件内容。无法核对的动作按项留待确认，同一任务收到核对结果后继续。通用终端命令和外部工具依赖其实际回执，窗口从报告的 `tool` 和 `action` 帮助用户核对。其他活动模块继续使用原有入口。[模块启停接口](module-management-ui.md#操作与状态转换)
+
+## butterfly.recovery
+<!-- api:method -->
+
+- **用途** 读取仍需要用户核对的操作。蝶君启用时会先尝试自动核对已保存的回执。
+- **调用方** 已连接窗口。
+- **参数** 无。
+- **返回** `{items: {id: string, runId: string | null, taskId: string | null, sessionFile: string | null, tool: string, action?: string, reason: string}[]}`。`action` 是简短且脱敏的操作对象或命令名，缺少可用摘要时省略。
+- **错误** 发行组合省略蝶君时返回 `unknown_method`。
+- **事件** `butterfly.recovery.changed` 表示列表变化，收到后重新读取本方法。
+- **开放范围** 仅内部。
+- **源码** [蝶君接口](../../core/src/modules/butterfly.ts) · [持久核对](../../core/src/dsh/plugins/packages/butterfly/recovery.ts)
+
+## butterfly.resolveRecovery
+<!-- api:method -->
+
+- **用途** 提交某个待核对动作的实际结果。处理完成后按原有授权继续任务。
+- **调用方** 已连接窗口。
+- **参数** `{id: string, outcome: "completed" | "not_executed"}`。`completed` 表示已发生，`not_executed` 表示确认未发生。`id` 使用 `butterfly.recovery` 返回的动作标识。
+- **返回** 更新后的 `butterfly.recovery` 列表结构。
+- **错误** `bad_request`（参数无效），`not_found`（动作已处理或不存在），`conflict`（动作已有不同核对结果），`unavailable`（蝶君停用），`busy`（后台维护）。
+- **事件** 列表变化时推送 `butterfly.recovery.changed`。
+- **开放范围** 仅内部。
+- **源码** [蝶君接口](../../core/src/modules/butterfly.ts)
+
 ## attention.list
 <!-- api:method -->
 

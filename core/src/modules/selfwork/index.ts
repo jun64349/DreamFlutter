@@ -204,7 +204,7 @@ export class SelfworkModule implements CoreModule {
 
 	tick(): Promise<void> {
 		if (this.working) return this.working;
-		if (this.stopping || this.core.maintenance) return Promise.resolve();
+		if (!this.core.builtinActive.butterfly || this.stopping || this.core.maintenance) return Promise.resolve();
 		this.working = this.advance().catch(error => {
 			const active = this.active();
 			if (active && active.state !== "running") this.finish(active.id, "skipped", "failed");
@@ -242,7 +242,7 @@ export class SelfworkModule implements CoreModule {
 	}
 
 	private allowed(run: Run): string | undefined {
-		if (this.stopping || this.core.maintenance || !this.core.sandboxProvider?.()) return "unavailable";
+		if (!this.core.builtinActive.butterfly || this.stopping || this.core.maintenance || !this.core.sandboxProvider?.()) return "unavailable";
 		if (!this.core.persona.allows(actions[run.source])) return "proactivity";
 		if (run.long_goal_id) {
 			const revision = this.longGoal(run.long_goal_id)?.revision;
@@ -274,7 +274,7 @@ export class SelfworkModule implements CoreModule {
 	}
 
 	private recheck(): void {
-		if (this.stopping || this.core.maintenance) return;
+		if (!this.core.builtinActive.butterfly || this.stopping || this.core.maintenance) return;
 		const run = this.active();
 		if (!run) return;
 		if (run.state === "running" && run.goal_id) {

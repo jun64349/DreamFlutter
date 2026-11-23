@@ -1,5 +1,25 @@
 # DreamFlutter 开发交接
 
+**Windows 2.0.0-preview.3+32**　每个产品模块默认继承 Agent 循环、运行时、记忆与快照。研发从[统一模块接口](api/module-interfaces.md)和[模块会话](api/module-conversations.md)开始。科研报告可连续追问、按引用返回原文，或预览后交给学习助手。预装模块可在设置停用、恢复，并可在开发者发行组合中独立移除。见[使用说明](releases/v2.0.0-preview.3.md)。
+
+本机预览版 2.0.0-preview.2+31 的[安装程序](../dist/v2.0.0-preview.2/Velopack/DreamFlutter-Installer.exe)、[免安装 ZIP](../dist/v2.0.0-preview.2/Velopack/DreamFlutter-win-x64-Portable.zip)和[Windows 验收记录](../dist/v2.0.0-preview.2/verification/验收结果.md)可用于前端联调。
+
+**Windows 2.0.0-preview.2+31**　左栏第一行「模块管理」直达「设置 → 插件」，下方逐行切换工作台、蝶君和已启用独立模块。模块同时拥有自己的左栏中段和主页面。后续独立管理页的开发者先读[前端所需后端契约](api/module-management-ui.md)和[实测报文](api/examples/module-management.preview.2.json)。[使用说明](releases/v2.0.0-preview.2.md) · [开发者侧栏约定](design/plugin-frontend-adaptation.md)
+
+**接口文档防漂移。** [报文回放测试](../core/test/api-contract/module-management-fixture.test.ts)逐条读取上面的 JSON，经已认证的 WebSocket 向真实 Core 重放 11 次调用，检查各行的字段、状态、错误码及相关推送。新增可选字段和额外目录条目可以兼容现有窗口。使用本项目 Node 24.9+，在 `core` 下运行 `node scripts/run-tests.mjs test/api-contract/module-management-fixture.test.ts`。
+
+**下一阶段平台接口**　用户已确定基础产品模块的操作权限、模块选择 runtime 的方式、会话兼容、两层记忆范围、任务恢复及失败更新回退。阅读器作为贯穿前后端的验收场景。设计目标、当前实现和测试要求见[模块与 Agent 能力的接口约定](architecture/module-capabilities.md)。
+
+**Windows 2.0.0-preview.1+30**　在同一 Windows 工作树合入 1.5 的科研资料整理、1.6 的实测模块分发、1.6.1 的指标资源补丁和第二个模块「实验对照」。科研模块可以离线对照资料并导出带原文快照的单文件 HTML。用户入口与格式范围见[预览版说明](releases/v2.0.0-preview.1.md)。[开发者模块指南](design/plugin-frontend-adaptation.md) · [分发及科研接口](api/plugins.md)
+
+**2.0 预览版本机交付**　[安装程序](../dist/v2.0.0-preview.1/Velopack/DreamFlutter-Installer.exe) · [免安装 ZIP](../dist/v2.0.0-preview.1/Velopack/DreamFlutter-win-x64-Portable.zip) · [验收记录及实测文件](../dist/v2.0.0-preview.1/verification/验收结果.md)。
+
+**Windows V1.4.0+26**　工作树 `E:\claude\DreamFlutter-2.0`，本地分支 `codex/v1.4.0`。本轮包含独立模块装卸与番茄钟、DSH 官方插件兼容、学习助手。如何使用以及成品和验证边界见 [1.4.0 交付记录](releases/v1.4.0.md)。V1.1.0+23 已推送至 `origin/codex/v1.1.0`（`bdba62b9`）。
+
+**从 1.1 升级及实窗验收**　用 1.1.0+21 成品的后台写入旧对话、记忆及插件偏好，升级后验证同一会话续聊。[数据升级回执](../dist/v1.4.0/verification/data-upgrade-bundle.json)。从 Windows 原生文件选择器导入带中文、空格文件名的 UTF-8 Markdown，删除原文件后仍可回看正文。[导入实测](../app/integration_test/v14_learning_file_test.dart)。计时、模型回顾、学习与重启回看均从 Windows 原生模块入口操作。[窗口实测](../app/integration_test/v14_modules_test.dart) · [官方插件升级与回退](testing/v1.3-plugin-compatibility.md)
+
+**本地成品**　[安装包](../dist/v1.4.0/Velopack/DreamFlutter-Installer.exe) · [免安装版](../dist/v1.4.0/Velopack/DreamFlutter-win-x64-Portable.zip) · [文件校验值](../dist/v1.4.0/Velopack/SHA256SUMS) · [最终验收回执](../dist/v1.4.0/verification/验收结果.md)。后台全量 1101 通过、18 跳过，Flutter 全量 399 通过、3 跳过。
+
 **2026-11-21 · Windows V1.1.0 源码收尾（+23）。** 纳入真机反馈以及发送、流式输出和工具停止修正。普通向导移除了「连接一个模型」和「蝶君」两页。朋友内测的激活码入口和设置内原有操作继续可用。见[版本记录](releases/v1.1.0.md)。
 
 **Windows 1.1.1-test.1 · 1.1.0 真机反馈复测。** 渠道与联网设置、子代理、关于页、文件栏和上下文更新见[七项复测说明](releases/v1.1.1-test.1.md)，同页列出发送到首段文字的本机对照。[实窗帧时间](testing/v1.1-windows-frames.md)记录了首页、设置与流式输入的分别表现。

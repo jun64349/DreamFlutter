@@ -337,6 +337,8 @@ export class ButterflyChatWorkflow {
 		await this.publisher;
 	}
 
+	resume(): void { this.closing = false; }
+
 	private async publish(): Promise<void> {
 		if (this.closing || this.core.maintenance) return;
 		let updated = await this.recoverPreparations();

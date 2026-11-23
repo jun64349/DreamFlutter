@@ -36,6 +36,7 @@ export interface DshSessionOptions {
 	seed?: readonly SessionEvent[];
 	content?: DshSlotContent;
 	model: ModelSelection;
+	maxTokens?: number;
 	ledgerContext?(): LedgerContext;
 	modelRuntime?(): ModelRuntime;
 	setup?(ctx: Context, agent: Agent): void | Promise<void>;
@@ -146,7 +147,8 @@ export class DshSessions {
 		const handle = existing
 			? await ctx.agents.resume({ resumeSessionId: id, setup })
 			: await ctx.agents.create({ sessionId: id, meta: { cwd: options.cwd, ...(fork && { isSeeded: true, parentSession: SessionId(options.fork!.id) }) },
-				seed, inheritedEventCount: fork?.inheritedEventCount, agentOptions: options.model, setup });
+				seed, inheritedEventCount: fork?.inheritedEventCount,
+				agentOptions: { ...options.model, ...(options.maxTokens !== undefined && { maxTokens: options.maxTokens }) }, setup });
 		return new DshSession(handle, compaction);
 	}
 

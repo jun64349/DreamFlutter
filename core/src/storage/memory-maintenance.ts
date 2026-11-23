@@ -62,14 +62,27 @@ export function compactMemoryHistory(db: Db, backupDir: string, at = Date.now())
 			SELECT item_id, version, ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY version) AS first_rank,
 			ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY version DESC) AS last_rank
 			FROM memory_versions WHERE at < ?
-		) WHERE first_rank > 1 AND last_rank > 1
+	) WHERE first_rank > 1 AND last_rank > 1
+	) AND NOT EXISTS (
+		-- Keep the user operations that authorize a current personal memory to
+		-- cross module boundaries, including the versions an edit is compared against.
+		SELECT 1 FROM memory_items i
+		JOIN memory_ops o ON o.item_id = i.id
+		JOIN memory_versions approved ON approved.item_id = i.id AND approved.version = o.after_version
+		WHERE i.id = memory_versions.item_id AND i.scope = 'global' AND i.kind IN ('preference', 'background')
+		AND o.actor = 'user' AND o.undone_at IS NULL AND o.kind IN ('add', 'edit')
+		AND (o.before_version = memory_versions.version OR o.after_version = memory_versions.version)
+		AND json_extract(approved.snapshot, '$.scope') = i.scope
+		AND json_extract(approved.snapshot, '$.kind') = i.kind
+		AND json_extract(approved.snapshot, '$.content') = i.content
+		AND json_extract(approved.snapshot, '$.conditions') IS i.conditions
 	)`, cutoff.getTime(), cutoff.getTime()).changes);
 	return { deleted, backup };
 }
 
 /** Logical memory payload, separate from the shared SQLite file's allocated bytes. */
 export function memoryUsage(db: Db): { logicalBytes: number; versions: number } {
-	const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'memory_%' OR name IN ('memories','workspaces','workspace_groups','workspace_group_members'))");
+	const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'memory_%' OR name IN ('memories','module_memory_items','workspaces','workspace_groups','workspace_group_members'))");
 	let logicalBytes = 0;
 	for (const { name } of tables) {
 		const columns = db.raw.prepare(`PRAGMA table_info("${name.replaceAll('"', '""')}")`).all().map((c) => String(c.name));

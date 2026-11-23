@@ -1,0 +1,10 @@
+[
+  {
+    "insert": [
+      {
+        "id": "experiment-compare",
+        "name": "@dreamflutter/dsh-experiment-compare"
+      }
+    ]
+  }
+]

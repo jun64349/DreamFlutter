@@ -3,15 +3,20 @@ import type { CoreModule } from "../core.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { atomicJson } from "../storage/locations.ts";
+import type { InstalledResource } from "./plugins/curated-distribution.ts";
+import type { BuiltinModuleId } from "./plugins/catalog.ts";
 
 export interface InstalledBundle {
 	version: string;
 	enabled: boolean;
+	resource?: InstalledResource;
 }
 
 export interface SystemPluginSelection {
 	dfMemory: boolean;
 	bundles: Record<string, InstalledBundle>;
+	builtins?: Partial<Record<BuiltinModuleId, boolean>>;
+	moduleData?: Record<string, unknown>;
 }
 
 /** Local composition recorded outside the application bundle, applied when the Core starts. */
@@ -32,6 +37,13 @@ export function readSystemPlugins(dataDir: string): SystemPluginSelection {
 	if (!bundles || typeof bundles !== "object" || Array.isArray(bundles) ||
 		Object.values(bundles).some(value => !value || typeof value.version !== "string" || typeof value.enabled !== "boolean")) {
 		throw new Error(`系统插件配置无效，${path} 中的插件需要指定版本和启用状态`);
+	}
+	if ("moduleData" in config && (!config.moduleData || typeof config.moduleData !== "object" || Array.isArray(config.moduleData))) {
+		throw new Error(`系统插件配置无效，${path} 中的模块数据需要是对象`);
+	}
+	if ("builtins" in config && (!config.builtins || typeof config.builtins !== "object" || Array.isArray(config.builtins) ||
+		Object.values(config.builtins).some(value => typeof value !== "boolean"))) {
+		throw new Error(`系统插件配置无效，${path} 中的预装模块需要指定启用状态`);
 	}
 	return { ...config, dfMemory: !("dfMemory" in config) || config.dfMemory === true,
 		bundles: bundles as Record<string, InstalledBundle> };

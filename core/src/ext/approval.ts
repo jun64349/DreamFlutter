@@ -52,7 +52,7 @@ export interface ApprovalPolicy {
 	/** Tools that never need approval (e.g. the core's own bookkeeping tools). */
 	exempt?(tool: string): boolean;
 	/** A decision that skips the dialog (scheduled runs: allowed tools run, others are blocked). */
-	override?(tool: string, input: Record<string, unknown>): "allow" | "deny" | undefined;
+	override?(tool: string, input: Record<string, unknown>, toolCallId: string): "allow" | "deny" | { deny: string } | undefined;
 }
 
 export function describeToolCall(toolName: string, input: Record<string, unknown>): string {
@@ -91,8 +91,9 @@ export function approvalExtension(policy: ApprovalPolicy): ExtensionFactory {
 		});
 
 		pi.on("tool_call", async (event, ctx) => {
-			const decided = policy.override?.(event.toolName, (event.input ?? {}) as Record<string, unknown>);
-			if (decided) policy.audit?.(event.toolName, decided, "模块运行策略", event.toolCallId);
+			const decided = policy.override?.(event.toolName, (event.input ?? {}) as Record<string, unknown>, event.toolCallId);
+			if (decided) policy.audit?.(event.toolName, decided === "allow" ? "allow" : "deny", "模块运行策略", event.toolCallId);
+			if (typeof decided === "object") return { block: true, reason: decided.deny };
 			if (decided === "allow") return undefined;
 			if (decided === "deny") return { block: true, reason: "定时任务没有被允许使用这个工具（可以在定时任务设置里允许）" };
 			if (wasSecurityApproved((event.input ?? {}) as object)) return undefined;

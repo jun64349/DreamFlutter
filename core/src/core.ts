@@ -16,7 +16,7 @@ import { NotificationCenter, type Notifier } from "./notify.ts";
 import { StartupProgress } from "./startup.ts";
 import { SystemPlugins } from "./dsh/system-plugins.ts";
 import { DshBackend } from "./dsh/backend.ts";
-import { readLegacySession } from "./dsh/session-legacy.ts";
+import { readLegacySession, readSessionSnapshot } from "./dsh/session-legacy.ts";
 import { MemoryModule } from "./modules/memory.ts";
 import { MEMORY_MESSAGE_TYPE } from "./memory/types.ts";
 import type { CorePaths } from "./paths.ts";
@@ -51,10 +51,15 @@ STANDARD_EXTRA_TOOLS.push("patrol_update_log", "watch_add", "watch_done");
 
 export const CORE_VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
+const INACTIVE_SLOT_RECORDS = new Set(["get_state", "get_available_models", "get_available_thinking_levels", "get_session_stats", "get_entries",
+	"get_tree", "get_last_assistant_text", "get_messages", "df_branches", "df_tree", "df_agent_state", "df_context_usage", "abort", "abort_bash", "abort_retry", "clear_queue"]);
+
 // Only legacy workbench schedule runs register this internal state tool.
 STANDARD_EXTRA_TOOLS.push("save_monitor_state");
 
 export interface CoreOptions {
+	/** Products included by the developer's release composition. */
+	builtinModules?: readonly import("./dsh/plugins/catalog.ts").BuiltinModuleId[];
 	startup?: StartupProgress;
 	updates?: import("./update/module.ts").UpdateOptions;
 	piMigration?: import("./gateway/pi-migration.ts").PiMigrationOptions;
@@ -172,6 +177,7 @@ export interface SandboxHandle {
  * server dispatches into.
  */
 export class Core {
+	readonly builtinActive = { workbench: true, butterfly: true };
 	readonly db: Db;
 	readonly log: Logger;
 	readonly notifier: Notifier;
@@ -381,6 +387,10 @@ export class Core {
 		return this.allSlots().filter((slot) => slot.running);
 	}
 
+	async suspendButterflyBackground(): Promise<void> {
+		await Promise.all([this.patrol.suspendProduct(), this.persona.proactive.stop()]);
+	}
+
 	exemptFromApproval(...tools: string[]): void {
 		for (const tool of tools) this.exemptTools.add(tool);
 	}
@@ -457,8 +467,8 @@ export class Core {
 		this.notifications.remove(client);
 	}
 
-	broadcast(message: Record<string, unknown>): void {
-		for (const client of this.clients) client.send(message);
+	broadcast(message: Record<string, unknown>, subscribed?: (client: Client) => boolean): void {
+		for (const client of this.clients) if (!subscribed || subscribed(client)) client.send(message);
 		for (const listener of this.broadcastListeners) listener(message);
 	}
 	onBroadcast(listener: (message: Record<string, unknown>) => void): () => void {
@@ -494,6 +504,7 @@ export class Core {
 	 */
 	async openSlot(options: OpenSlotOptions): Promise<Slot> {
 		this.beforeOpenSlot?.();
+		if (options.sandbox && !this.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 		if (this.toolEnvironment && (currentToolEnvironment()?.provider !== this.toolEnvironment || currentToolEnvironment()?.workspace !== options.cwd))
 			return withToolEnvironment({ provider: this.toolEnvironment, workspace: options.cwd }, () => this.openSlot(options));
 		if (this.stopped) throw new RpcError("unavailable", "后台正在退出");
@@ -568,6 +579,10 @@ export class Core {
 		try {
 			const config = this.patrol.owns(slotId) ? { ...this.hostConfig, sessionDir: this.patrol.sessionDir } : this.hostConfig;
 			await slot.start(config, target);
+			if (slot.sandboxed && !this.builtinActive.butterfly) {
+				await slot.dispose();
+				throw new RpcError("unavailable", "蝶君已停用。");
+			}
 			if (this.cancelledOpens.has(slotId)) {
 				// Closed while it was starting (e.g. during the trust prompt): never publish it.
 				await slot.dispose();
@@ -658,6 +673,11 @@ export class Core {
 
 	private slotHooks(): SlotHooks {
 		return {
+			assertPromptAllowed: (slot) => {
+				if (slot.sandboxed && !this.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
+				if (!slot.sandboxed && !slot.unattended && !this.builtinActive.workbench) throw new RpcError("unavailable", "工作台已停用。");
+				if (slot.sandboxed) this.module(ButterflyModule)?.assertRecoveryReady(slot);
+			},
 			resolveModel: (model) => this.resolveModel(model),
 			modelWindow: (model) => this.modelWindow(model),
 			record: (slotId, record) => {
@@ -747,9 +767,19 @@ export class Core {
 		return approvalExtension({
 			audit: (tool, decision, reason, requestId) => this.security.audit.record("approval", tool, decision, reason, { slotId, runId: this.slotOrOpening(slotId)?.currentRun?.id, requestId }),
 			// Modules decide first (a scheduled run restricts even core-exempt tools).
-			override: (tool, input) => {
+			override: (tool, input, callId) => {
 				const slot = this.slots.get(slotId) ?? this.opening.get(slotId);
 				if (!slot) return undefined;
+				const butterfly = this.module(ButterflyModule);
+				if (slot.sandboxed && !this.builtinActive.butterfly) {
+					butterfly?.toolSkipped(slot, callId);
+					return { deny: "蝶君已停用。" };
+				}
+				if (!slot.sandboxed && !slot.unattended && !this.builtinActive.workbench) return { deny: "工作台已停用。" };
+				if (butterfly?.wasCompletedBeforeResume(slot, tool, input)) {
+					butterfly.toolSkipped(slot, callId);
+					return { deny: "这项操作在本任务中已有完成回执，请从保存的进度继续。" };
+				}
 				// 蝶君 works in its sandbox with full rights there: nothing to approve.
 				if (slot.sandboxed) return "allow";
 				for (const module of this.modules) {
@@ -808,6 +838,14 @@ export class Core {
 		this.register("settings.update", (params) => this.settings.update(params));
 
 		this.register("slot.open", async (params, client) => {
+			if (!this.builtinActive.workbench || !this.builtinActive.butterfly) {
+				const file = str(params.sessionFile) ?? str(params.forkOf);
+				let sandbox = params.sandbox === true;
+				if (typeof params.parentSlotId === "string") sandbox = this.slot(params.parentSlotId).sandboxed;
+				else if (file && existsSync(file)) sandbox = recordedSandbox(readSessionSnapshot(file));
+				if (sandbox && !this.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
+				if (!sandbox && !this.builtinActive.workbench) throw new RpcError("unavailable", "工作台已停用。");
+			}
 			const slot = await this.openSlot({
 				slotId: str(params.slotId),
 				cwd: requireStr(params.cwd, "cwd"),
@@ -838,6 +876,11 @@ export class Core {
 			const slot = this.slot(params.slotId, { includeOpening: true });
 			const input = params.record as Params | undefined;
 			if (!input || typeof input.type !== "string") throw new RpcError("bad_request", "record.type is required");
+			if (!INACTIVE_SLOT_RECORDS.has(input.type)) {
+				if (slot.sandboxed && !this.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
+				if (!slot.sandboxed && !this.builtinActive.workbench) throw new RpcError("unavailable", "工作台已停用。");
+				if (slot.sandboxed) this.module(ButterflyModule)?.assertRecoveryReady(slot);
+			}
 			const { chatInput, ...fields } = input;
 			const structured = input.type === "prompt" && chatInput !== undefined ? structuredChatInput(chatInput) : undefined;
 			if (structured === null) throw new RpcError("bad_request", "record.chatInput 无效");
@@ -864,9 +907,12 @@ export class Core {
 		this.register("confirm.list", (params) => this.confirmations.list({ status: params.status as never, limit: num(params.limit) }));
 		this.register("confirm.answer", (params) => {
 			const id = requireStr(params.id, "id");
+			if (!this.builtinActive.butterfly && this.autonomy.ownsConfirmation(id)) throw new RpcError("unavailable", "蝶君已停用。");
 			if (this.autonomy.answerConfirmation(id, params.response)) return { ok: true };
 			for (const slot of this.allSlots()) {
 				if (slot.ui.has(id)) {
+					if (slot.sandboxed && !this.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
+					if (!slot.sandboxed && !this.builtinActive.workbench) throw new RpcError("unavailable", "工作台已停用。");
 					slot.ui.answer({ ...(params.response as object), id });
 					return { ok: true };
 				}

@@ -87,6 +87,14 @@ class Preferences {
 
   // --- Workspace -----------------------------------------------------------
 
+  List<String> get recentModules => _prefs.getStringList('recentProductModules') ?? const [];
+
+  Future<void> rememberModule(String id) async {
+    final recent = recentModules;
+    if (recent.firstOrNull == id) return;
+    await _prefs.setStringList('recentProductModules', [id, ...recent.where((m) => m != id)].take(32).toList());
+  }
+
   String? get workspace => _prefs.getString('workspace');
   Future<void> setWorkspace(String value) async {
     await _prefs.setString('workspace', value);

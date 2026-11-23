@@ -118,15 +118,15 @@ class ShellCount extends StatelessWidget {
 }
 
 /// Animate only inserted/removed rows; streaming updates keep existing rows still.
-class ShellAnimatedList extends StatefulWidget {
-  const ShellAnimatedList({super.key, required this.children});
+class ShellAnimatedSliverList extends StatefulWidget {
+  const ShellAnimatedSliverList({super.key, required this.children});
   final List<Widget> children;
   @override
-  State<ShellAnimatedList> createState() => _ShellAnimatedListState();
+  State<ShellAnimatedSliverList> createState() => _ShellAnimatedSliverListState();
 }
 
-class _ShellAnimatedListState extends State<ShellAnimatedList> {
-  final _key = GlobalKey<AnimatedListState>();
+class _ShellAnimatedSliverListState extends State<ShellAnimatedSliverList> {
+  final _key = GlobalKey<SliverAnimatedListState>();
   late final _rows = [...widget.children];
 
   Widget _transition(Widget child, Animation<double> animation) => SizeTransition(
@@ -134,7 +134,7 @@ class _ShellAnimatedListState extends State<ShellAnimatedList> {
   );
 
   @override
-  void didUpdateWidget(ShellAnimatedList old) {
+  void didUpdateWidget(ShellAnimatedSliverList old) {
     super.didUpdateWidget(old);
     final duration = AppTokens.motion(context, AppTokens.medium);
     void remove(int index) {
@@ -153,7 +153,7 @@ class _ShellAnimatedListState extends State<ShellAnimatedList> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedList(
+  Widget build(BuildContext context) => SliverAnimatedList(
     key: _key, initialItemCount: _rows.length,
     itemBuilder: (context, index, animation) => _transition(_rows[index], animation),
   );

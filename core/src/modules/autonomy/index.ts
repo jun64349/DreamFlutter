@@ -73,7 +73,7 @@ export class AutonomyModule implements CoreModule {
 	private scanAt = 0;
 	private scanning?: Promise<void>;
 	private readonly folderEpoch = new Map<string, number>();
-	private readonly checking = new AbortController();
+	private checking = new AbortController();
 
 	constructor(core: Core, runtime?: ConstructorParameters<typeof Llm>[1]) {
 		this.core = core;
@@ -315,6 +315,7 @@ export class AutonomyModule implements CoreModule {
 	}
 
 	private updateDraft(p: Params, client?: Client) {
+		if (!this.core.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 		if (!client || !this.core.clients.has(client)) throw new RpcError("forbidden", "请通过已连接的窗口修改规则草稿");
 		const id = requireStr(p.id, "id");
 		const draft = readRule(p.draft);
@@ -350,6 +351,10 @@ export class AutonomyModule implements CoreModule {
 		});
 		this.core.broadcast({ event: "confirm.changed", confirmation: this.draftConfirmation(id) });
 		return true;
+	}
+
+	ownsConfirmation(id: string): boolean {
+		return !!this.db.get("SELECT 1 FROM autonomy_confirmations WHERE id=?", id);
 	}
 
 	extensions({ slotId, sideConversation }: { slotId: string; sideConversation?: boolean }): ExtensionFactory[] {
@@ -499,6 +504,16 @@ export class AutonomyModule implements CoreModule {
 		this.timer.unref();
 	}
 
+	async suspendProduct(): Promise<void> {
+		this.checking.abort();
+		await Promise.allSettled([this.work, this.scanning]);
+		this.recovered = false;
+	}
+
+	resumeProduct(): void {
+		if (this.checking.signal.aborted) this.checking = new AbortController();
+	}
+
 	async stop(): Promise<void> {
 		clearInterval(this.timer);
 		this.checking.abort();
@@ -506,7 +521,7 @@ export class AutonomyModule implements CoreModule {
 	}
 
 	async tick(): Promise<void> {
-		if (this.checking.signal.aborted || this.core.maintenance) return;
+		if (!this.core.builtinActive.butterfly || this.checking.signal.aborted || this.core.maintenance) return;
 		await this.recover();
 		if (this.enabled("folder") && Date.now() >= this.scanAt) {
 			this.scanAt = Date.now() + FOLDER_POLL_MS;
@@ -674,7 +689,7 @@ export class AutonomyModule implements CoreModule {
 
 	private async runPlans(): Promise<void> {
 		for (const effect of this.effects.list("planned")) {
-			if (this.checking.signal.aborted || this.core.maintenance) return;
+			if (!this.core.builtinActive.butterfly || this.checking.signal.aborted || this.core.maintenance) return;
 			if (effect.kind !== "accept" && effect.kind !== "start") continue;
 			const mandate = this.mandate(effect.mandate_id);
 			if (!mandate) continue;
@@ -725,6 +740,10 @@ export class AutonomyModule implements CoreModule {
 			if (this.effects.get(key)?.state !== "completed") throw new Error("资料未确认复制");
 		}
 		const auth = this.checkMandate(mandate.id);
+		if (!this.core.builtinActive.butterfly) {
+			this.effects.returnToPlan(effect.key);
+			return;
+		}
 		if (!auth.ok) { this.effects.finish(effect.key, "failed", auth.reason); this.audit(event.id, auth.reason); return; }
 		const chat = this.db.get<ChatTaskRow>("SELECT * FROM butterfly_chat_tasks WHERE mandate_id=?", mandate.id);
 		const work = this.selfwork(mandate.id);
@@ -778,23 +797,12 @@ export class AutonomyModule implements CoreModule {
 				return;
 			}
 		}
-		const p = parseJson<{ goalId?: string; target?: string; sha?: string; key?: string; host?: boolean }>(effect.payload, {});
+		const p = parseJson<{ goalId?: string }>(effect.payload, {});
 		const started = effect.kind === "start" && p.goalId &&
 			this.db.get("SELECT 1 FROM goal_intents WHERE goal_id=? AND action='run'", p.goalId);
-		const notice = effect.kind === "notify" && p.key
-			? this.db.get<{ state: "sent" | "muted" }>("SELECT state FROM notification_receipts WHERE key=? AND state IN ('sent','muted')", noticeKey(p.key))
-				?? goalNoticeReceipt(this.db, p.key)
-			: null;
-		const file = p.target && p.sha && mandate && this.checkMandate(mandate.id).ok ? await (async () => {
-			const local = p.host ? p.target! : await this.sandboxFile(p.target!);
-			if (p.host && pathKey(await canonicalPath(local, dirname(local))) !== hostKey(local)) return false;
-			const stat = await lstat(local);
-			const matches = stat.isFile() && stat.nlink === 1 && await digest(local) === p.sha;
-			if (matches && p.host) this.recordHostOutput(effect, p.target!, p.sha!, stat.mtimeMs);
-			return matches;
-		})().catch(() => false) : false;
-		if (started || file || notice?.state === "sent" || notice?.state === "muted") {
-			this.effects.finish(effect.key, "completed", notice?.state ?? p.goalId ?? p.target ?? "已核对");
+		const receipt = await this.checkEffectReceipt(effect);
+		if (started || receipt) {
+			this.effects.finish(effect.key, "completed", receipt ?? p.goalId ?? "已核对");
 			return;
 		}
 		if (!justFailed && effect.kind === "start" && mandate) {
@@ -807,6 +815,24 @@ export class AutonomyModule implements CoreModule {
 		const reason = `${effect.kind}：${justFailed ? "操作失败或结果无法核对" : "上次运行中断，无法确认结果"}`;
 		this.effects.finish(effect.key, justFailed && effect.kind === "accept" ? "failed" : "uncertain", reason);
 		if (mandate) this.audit(mandate.event_id, reason);
+	}
+
+	async checkEffectReceipt(effect: Effect): Promise<string | undefined> {
+		const mandate = this.mandate(effect.mandate_id);
+		const p = parseJson<{ target?: string; sha?: string; key?: string; host?: boolean }>(effect.payload, {});
+		const notice = effect.kind === "notify" && p.key
+			? this.db.get<{ state: "sent" | "muted" }>("SELECT state FROM notification_receipts WHERE key=? AND state IN ('sent','muted')", noticeKey(p.key))
+				?? goalNoticeReceipt(this.db, p.key)
+			: null;
+		const file = p.target && p.sha && mandate && this.checkMandate(mandate.id).ok ? await (async () => {
+			const local = p.host ? p.target! : await this.sandboxFile(p.target!);
+			if (p.host && pathKey(await canonicalPath(local, dirname(local))) !== hostKey(local)) return false;
+			const stat = await lstat(local);
+			const matches = stat.isFile() && stat.nlink === 1 && await digest(local) === p.sha;
+			if (matches && p.host) this.recordHostOutput(effect, p.target!, p.sha!, stat.mtimeMs);
+			return matches;
+		})().catch(() => false) : false;
+		return notice?.state === "sent" || notice?.state === "muted" ? notice.state : file ? p.target : undefined;
 	}
 
 	claimNotice(goal: Goal, key: string): boolean {

@@ -7,6 +7,18 @@
 
 ## 一、窗口（Flutter）
 
+制作梦蝶模块时，按[DSH 插件接入梦蝶 Flutter 窗口](design/plugin-frontend-adaptation.md)选取插件、接入窗口、验收整套组合并随版本上架。
+
+### 后台按模块归档
+
+**产品模块准入。** 每个产品默认挂接宿主提供的 Agent 循环、运行时、记忆管理及快照。开发者在模块目录声明资源范围、依赖、动作、数据版本及可供其他模块调用的联动接口。界面可以按需采用这些能力。发布前逐项核对 `modules.contracts` 的可用、已停用、暂不可用和预留状态，测试模块数据隔离、声明相同版本的两端能协作。见[完整开发与前端契约](api/module-interfaces.md)。
+
+独立产品模块按稳定的模块 ID 建一个目录 `core/src/dsh/plugins/packages/<module-id>/`。模块入口、清单、私有业务逻辑、格式转换和独占的脚本或资源都放在里面。确实被多个模块使用的会话、记忆、权限、存储等能力由各自的平台目录维护，通过公开接口供模块调用。宿主在目录中登记模块，在管理器里按能力分派；其他模块不得跨目录导入它的私有文件。一个模块组合多个插件时，由模块入口装配它们，目录按实际需要划分，简单模块无需创建空的子目录。
+
+以 `research-dossier` 为例，从[模块入口](../core/src/dsh/plugins/packages/research-dossier/index.ts)可以找到资料、证据和汇总流程；[文件提取器](../core/src/dsh/plugins/packages/research-dossier/research-file.ts)及其[Python 脚本](../core/src/dsh/plugins/packages/research-dossier/assets/research-extract.py)也归它管理。共享的 Python 运行环境仍由平台工具链提供。排查导入问题时，可以从 `modules.extractResearchFile`、模块 ID、提取器一路查到脚本，然后复跑[文件格式测试](../core/test/research-file.test.ts)和[科研流程测试](../core/test/research-dossier.test.ts)。
+
+测试、样例输入和验收输出分别放在测试目录与对应版本的验收目录。新增同模块的多份测试可统一放在 `core/test/<module-id>/`；沿用已有测试入口时在开发文档中列出。用户档案和运行日志写在平台管理的数据目录。新模块的诊断应能按模块 ID 检索，涉及会话或任务时一并记录相应标识。[模块接口、权限与更新规则](architecture/module-capabilities.md)
+
 ### 1. 被 IndexedStack 留着的页面还活着
 
 导航（工作台 / 蝶君 / 任务 / 记忆 / 技能）和蝶君的「交流 / 工作」都用 IndexedStack：没显示的页面不画、不接收点击，但**仍在树里、仍在布局、仍在收全局事件**。

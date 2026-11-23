@@ -97,7 +97,11 @@ class SearchHit {
 }
 
 /// Top-level pages of the window (the navigation rail): the workbench (chat), 蝶君, ...
-enum AppSection { chat, butterfly, tasks, memory, library, spending, settings, schedules }
+enum AppSection {
+  chat, butterfly, tasks, memory, library, spending, settings, schedules, desktopModule;
+
+  bool get isOverlay => const {memory, library, spending, settings}.contains(this);
+}
 
 /// The two halves of 蝶君: talking with it, and its work (notes, materials, outbox).
 enum ButterflyTab { talk, work }
@@ -163,7 +167,57 @@ class AgentController extends ChangeNotifier {
   final AgentBackend backend;
   DesktopPlugins? _desktopPlugins;
   DesktopPlugins get desktopPlugins =>
-      parentController?.desktopPlugins ?? (_desktopPlugins ??= DesktopPlugins(backend));
+      parentController?.desktopPlugins ?? (_desktopPlugins ??= DesktopPlugins(backend)..addListener(_desktopPluginsChanged));
+  void _desktopPluginsChanged() {
+    if (desktopPlugins.loaded) _reconcileModuleNavigation();
+    _notify();
+  }
+
+  bool _restoreModule = true;
+  bool _initialized = false;
+  bool _noAvailableModule = false;
+  bool get hasAvailableModule => !_noAvailableModule;
+  bool builtinAvailable(String id) => main.desktopPlugins.builtinAvailable(id);
+
+  void _reconcileModuleNavigation() {
+    final plugins = desktopPlugins;
+    final available = <String>{
+      for (final id in ['workbench', 'butterfly']) if (builtinAvailable(id)) id,
+      for (final plugin in plugins.activeModules) plugin.module!.id,
+    };
+    _moduleDestinations.removeWhere((id, _) => !available.contains(id));
+    final builtIn = butterflySpace ? 'butterfly' : 'workbench';
+    final selected = _desktopModuleId ?? builtIn;
+    final restore = _restoreModule;
+    _restoreModule = false;
+    _noAvailableModule = available.isEmpty;
+    if (_noAvailableModule) {
+      _desktopModuleId = null;
+      if (_section != AppSection.settings) settingsTarget.value = '插件';
+      _section = AppSection.settings;
+    } else if (restore || !available.contains(selected)) {
+      // Closing a disabled add-on returns to the last built-in destination if
+      // it still exists. Startup instead restores the most recent usable module.
+      final id = (!restore && _desktopModuleId != null && available.contains(builtIn))
+          ? builtIn : preferences.recentModules.where(available.contains).firstOrNull ?? available.first;
+      _desktopModuleId = id == 'workbench' || id == 'butterfly' ? null : id;
+      if (_desktopModuleId == null && (id != builtIn || restore)) {
+        butterflySpace = id == 'butterfly';
+        _builtInSection = butterflySpace ? AppSection.butterfly : AppSection.chat;
+      }
+      if (!_section.isOverlay) _section = baseSection;
+    }
+    if (!builtinAvailable('butterfly')) {
+      _butterfly?.dispose();
+      _butterfly = null;
+    }
+    if (!builtinAvailable('workbench') && _runtimes.isNotEmpty) {
+      _active = null;
+      for (final runtime in List.of(_runtimes)) { _close(runtime); }
+    } else if (_initialized && builtinAvailable('workbench') && _active == null) {
+      unawaited(_prepareWorkbench());
+    }
+  }
   AttentionState? _attention;
   AttentionState get attention => main._attention ??= AttentionState(main.backend, onCountChanged: main._attentionChanged);
   void _attentionChanged(){final value=_attention;if(value?.available??false){pendingInbox=value!.total;pendingMemories=0;pendingProposals=0;}_notify();}
@@ -264,7 +318,16 @@ class AgentController extends ChangeNotifier {
   Stream<String> get toasts => _toasts.stream;
 
   /// The page shown next to the navigation rail.
-  AppSection section = AppSection.chat;
+  AppSection get section => _section;
+  AppSection _section = AppSection.chat;
+  AppSection _builtInSection = AppSection.chat;
+  String? _desktopModuleId;
+  String? get desktopModuleId => _desktopModuleId;
+  final _moduleDestinations = <String, String>{};
+  String? get desktopModuleDestination => _moduleDestinations[_desktopModuleId];
+  int _desktopModuleNavigationRevision = 0;
+  int get desktopModuleNavigationRevision => _desktopModuleNavigationRevision;
+  AppSection get baseSection => _desktopModuleId == null ? _builtInSection : AppSection.desktopModule;
 
   bool butterflySpace = false;
   final _conversationActions = StreamController<String>.broadcast();
@@ -310,10 +373,46 @@ class AgentController extends ChangeNotifier {
   void showSection(AppSection value) {
     final parent = parentController;
     if (parent != null) return parent.showSection(value);
+    if (!value.isOverlay && _noAvailableModule) {
+      if (_section != AppSection.settings) openSettings('插件');
+      return;
+    }
+    if (!value.isOverlay && value != AppSection.desktopModule) {
+      final owner = switch (value) {
+        AppSection.chat => 'workbench',
+        AppSection.butterfly || AppSection.schedules => 'butterfly',
+        _ => butterflySpace ? 'butterfly' : 'workbench',
+      };
+      if (!builtinAvailable(owner)) return;
+      unawaited(preferences.rememberModule(owner));
+    }
     if (section == value) return;
+    if (value == AppSection.desktopModule) {
+      if (_desktopModuleId == null) return;
+    } else if (!value.isOverlay) {
+      _desktopModuleId = null;
+      _builtInSection = value;
+    }
     if (value == AppSection.chat) butterflySpace = false;
     if (value == AppSection.butterfly || value == AppSection.schedules) butterflySpace = true;
-    section = value;
+    _section = value;
+    _notify();
+  }
+
+  void openDesktopModule(String id, {String? destination}) {
+    final parent = parentController;
+    if (parent != null) return parent.openDesktopModule(id, destination: destination);
+    if (!backend.isConnected || desktopPlugins.module(id) == null) return;
+    if (destination != null) {
+      _moduleDestinations[id] = destination;
+      // A second click can return to the same section after a manual scroll.
+      _desktopModuleNavigationRevision++;
+    } else if (_desktopModuleId == id && section == AppSection.desktopModule) {
+      return;
+    }
+    _desktopModuleId = id;
+    unawaited(preferences.rememberModule(id));
+    _section = AppSection.desktopModule;
     _notify();
   }
 
@@ -341,6 +440,7 @@ class AgentController extends ChangeNotifier {
   /// Shows 蝶君 (optionally one half) and returns its controller.
   Future<AgentController?> openButterfly({ButterflyTab? tab}) async {
     final m = main;
+    if (!m.builtinAvailable('butterfly')) return null;
     m.showSection(AppSection.butterfly);
     if (tab != null) m.butterflyTab.value = tab;
     return m.ensureButterfly();
@@ -349,6 +449,7 @@ class AgentController extends ChangeNotifier {
   /// Creates 蝶君's controller on first use (its sandbox must be set up).
   Future<AgentController?> ensureButterfly() async {
     final m = main;
+    if (!m.builtinAvailable('butterfly')) return null;
     final existing = m._butterfly;
     if (existing != null) return existing;
     final home = butterflyHome;
@@ -366,6 +467,7 @@ class AgentController extends ChangeNotifier {
     m._butterfly = controller;
     // Called from a page's initState too: tell listeners only once it has started.
     await controller._initShared(home);
+    if (controller._disposed || m._butterfly != controller) return null;
     // The rail shows when 蝶君 is working: only that change reaches the window
     // (not every streamed token), and after the frame, as it may come during a build.
     var busy = false;
@@ -390,6 +492,7 @@ class AgentController extends ChangeNotifier {
     _backendEvents = backend.events.listen(_onBackendEvent);
     // Idle sessions are let go of by the main controller's timer.
     await _attachLiveSlots(coreInfo);
+    if (_disposed || !parent.builtinAvailable('butterfly')) return;
     final blank = _runtimes.where((r) => r.isPristine && !r.incognito).firstOrNull;
     await _activate(blank ?? await _spawn());
     unawaited(refreshSessions());
@@ -624,12 +727,21 @@ class AgentController extends ChangeNotifier {
     final hello = await _connect();
     if (hello == null) return;
     if (!sandbox) await gardenDeletions.resume();
-    await _attachLiveSlots(hello);
-    final blank = _runtimes.where((r) => r.isPristine && !r.incognito && SessionStore.samePath(r.workspace, workspace)).firstOrNull;
-    await _activate(blank ?? await _spawn());
+    if (builtinAvailable('workbench')) {
+      await _attachLiveSlots(hello);
+      await _prepareWorkbench();
+    }
+    _initialized = true;
     unawaited(refreshSessions());
     unawaited(refreshPendingCounts());
     unawaited(refreshGateway());
+  }
+
+  Future<void> _prepareWorkbench() async {
+    if (_disposed || !builtinAvailable('workbench')) return;
+    final blank = _runtimes.where((r) => r.isPristine && !r.incognito && SessionStore.samePath(r.workspace, workspace)).firstOrNull;
+    final runtime = blank ?? await _spawn();
+    if (!_disposed && builtinAvailable('workbench') && _runtimes.contains(runtime)) await _activate(runtime);
   }
 
   /// Connects to the core; on failure records why and returns null.
@@ -638,6 +750,7 @@ class AgentController extends ChangeNotifier {
       final hello = await backend.connect();
       backendProblem = null;
       _applyHello(hello);
+      if (!sandbox && Platform.isWindows) await desktopPlugins.refresh(reconnect: true);
       await _migratePreferences();
       await _takeRestoreResult();
       unawaited(backend.disconnected.then((_) => _onBackendLost()));
@@ -652,7 +765,6 @@ class AgentController extends ChangeNotifier {
 
   void _applyHello(Json hello) {
     coreInfo = hello;
-    if (!sandbox && Platform.isWindows) unawaited(desktopPlugins.refresh(reconnect: true));
     final sessionsDir = hello['sessionDir'];
     if (sessionsDir is String && sessionsDir.isNotEmpty) sessionStore.sessionsDir = sessionsDir;
     coreSettings = asJsonMap(hello['settings']);
@@ -721,6 +833,7 @@ class AgentController extends ChangeNotifier {
 
   Future<void> _onBackendLost() async {
     if (_disposed) return;
+    if (!sandbox && Platform.isWindows) _desktopPlugins?.clearConnection();
     if (_reconnecting) {
       _lostAgain = true;
       return;
@@ -791,8 +904,7 @@ class AgentController extends ChangeNotifier {
         final fresh = (message['fresh'] as List?)?.whereType<String>().toList() ?? const [];
         if (fresh.isNotEmpty) _toast('蝶君交付了：${fresh.take(3).join('、')}${fresh.length > 3 ? ' 等 ${fresh.length} 个文件' : ''}。在「蝶君 › 工作」里查看。');
       case 'settings.changed':
-        coreSettings = asJsonMap(message['settings']);
-        _notify();
+        _applyCoreSettings(asJsonMap(message['settings']));
       case 'memory.changed' || 'proposals.changed' || 'skills.changed' || 'templates.changed' || 'mcp.changed' || 'library.changed':
         libraryRevision.value++;
         unawaited(refreshPendingCounts());
@@ -1213,6 +1325,7 @@ class AgentController extends ChangeNotifier {
   }
 
   Future<void> _activate(SessionRuntime runtime) async {
+    if (_disposed || !_runtimes.contains(runtime)) return;
     entryTarget.value = null;
     _active = runtime;
     final path = runtime.sessionPath;
@@ -1868,7 +1981,15 @@ class AgentController extends ChangeNotifier {
 
   Future<void> updateCoreSettings(Json patch) async {
     final result = await backend.call('settings.update', patch);
-    coreSettings = asJsonMap(result);
+    _applyCoreSettings(asJsonMap(result));
+  }
+
+  void _applyCoreSettings(Json next) {
+    final memoryChanged = (coreSettings['memoryEnabled'] != false) != (next['memoryEnabled'] != false);
+    coreSettings = next;
+    if (memoryChanged && !sandbox && Platform.isWindows) {
+      unawaited(desktopPlugins.refresh());
+    }
     _notify();
   }
 

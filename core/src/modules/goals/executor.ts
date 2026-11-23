@@ -18,6 +18,7 @@ import { textOf, type Run } from "../../runs.ts";
 import type { Slot } from "../../slots/slot.ts";
 import type { GoalScheduler } from "../goals.ts";
 import { TasksModule } from "../tasks.ts";
+import { ButterflyModule } from "../butterfly.ts";
 import { allowedTool, appContainerGoalPath, checkProgram, goalPath, readVerdict, sandboxToolPath, scopeTools, toolPath, type ToolReceipt } from "./acceptance.ts";
 import { estimateGoalCost } from "./budget.ts";
 import { goalChannelFailure, type ChannelFailure } from "./channel.ts";
@@ -86,6 +87,31 @@ export class GoalExecutor {
 		for (const question of this.questions.values()) question.abort();
 	}
 	ownsSlot(slotId: string): boolean { return this.active.has(slotId); }
+	butterflyGoal(goal: Goal): boolean {
+		return goal.scope.sandbox || goal.scope.partition === "butterfly" || this.core.autonomy.isManaged(goal);
+	}
+	butterflyGoalForSlot(slotId: string): Goal | undefined {
+		const goal = this.active.get(slotId)?.goal;
+		return goal && this.butterflyGoal(goal) ? goal : undefined;
+	}
+	suspendButterfly(): string[] {
+		const ids = new Set([...this.working, ...[...this.active.values()].map(run => run.goal.id)]);
+		for (const wait of this.scheduler.userWaits()) {
+			if (this.butterflyGoal(wait.goal)) this.questions.get(wait.id)?.abort();
+		}
+		const paused: string[] = [];
+		for (const id of ids) {
+			const goal = this.scheduler.get(id);
+			if (!goal || !this.butterflyGoal(goal) || goal.stopIntent || isTerminal(goal.status)) continue;
+			this.scheduler.control(id, "pause");
+			this.requestStop(id, "stop_run");
+			paused.push(id);
+		}
+		return paused;
+	}
+	productAllows(goal: Goal): boolean {
+		return !this.butterflyGoal(goal) || this.core.builtinActive.butterfly && !this.core.module(ButterflyModule)?.blocksGoalRecovery(goal.id);
+	}
 
 	private tick(): void {
 		if (this.core.maintenance) return;
@@ -93,6 +119,8 @@ export class GoalExecutor {
 		this.presentQuestions();
 		for (const id of this.inputs.keys()) this.flushInput(id);
 		for (const intent of this.scheduler.pendingIntents()) {
+			const goal = this.scheduler.get(intent.goal_id);
+			if (goal && !this.productAllows(goal)) continue;
 			if (this.working.has(intent.goal_id) || [...this.active.values()].some(run => run.goal.id === intent.goal_id)) continue;
 			if (intent.action === "notify") {
 				const notice = this.scheduler.takeNotification(intent);
@@ -122,6 +150,7 @@ export class GoalExecutor {
 	}
 
 	private mandateAllows(goal: Goal, action?: string, path?: string): boolean {
+		if (!this.productAllows(goal)) return false;
 		const auth = this.core.autonomy.checkGoal(goal, action, path);
 		if (!auth.ok) this.scheduler.pauseForAutonomy(goal.id, "needs_permission", auth.reason);
 		else if (selfworkGrant(this.core.db, goal.id) && !this.scheduler.selfworkCanRun(goal.id)) {
@@ -356,7 +385,7 @@ export class GoalExecutor {
 	}
 
 	private canFinish(run: Execution): boolean {
-		if (run.stop || run.interrupted) return false;
+		if (run.stop || run.interrupted || !this.productAllows(run.goal)) return false;
 		if (this.scheduler.isCurrent(run.intent, "running")) return true;
 		const goal = this.scheduler.get(run.goal.id);
 		return goal?.stopIntent === "pause" && goal.revision === run.intent.revision && !this.core.maintenance;

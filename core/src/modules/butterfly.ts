@@ -16,6 +16,11 @@ import { ButterflyChatWorkflow, type ChatManifest } from "./goals/chat-workflow.
 import { chatTask, type ChatInput } from "./goals/chat-task.ts";
 import { digest } from "./autonomy/folders.ts";
 import { appContainerFileAccess, type AppContainerFileAccess, type AppContainerListedFile } from "../sandbox/appcontainer-fs.ts";
+import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import { GoalsModule } from "./goals.ts";
+import { SchedulerModule } from "./scheduler.ts";
+import { ButterflyRecovery } from "../dsh/plugins/packages/butterfly/recovery.ts";
+import { readSessionSnapshot } from "../dsh/session-legacy.ts";
 
 export const INBOX = `${SANDBOX_WORKSPACE}/inbox`;
 export const OUTBOX = `${SANDBOX_WORKSPACE}/outbox`;
@@ -61,6 +66,9 @@ export class ButterflyModule implements CoreModule {
 	private llm?: Llm;
 	private timer?: NodeJS.Timeout;
 	private stopping = false;
+	private recoveryWork?: Promise<void>;
+	private readonly recovery: ButterflyRecovery;
+	private progressSignal = new AbortController();
 	private inFlight = new Set<Promise<unknown>>();
 	private questions = new Map<string, AbortController>();
 	private preparing = new Set<string>();
@@ -69,6 +77,7 @@ export class ButterflyModule implements CoreModule {
 		this.core = core;
 		this.tasks = tasks;
 		this.llm = llm;
+		this.recovery = new ButterflyRecovery(core);
 		this.home = core.paths.butterflyDir;
 		mkdirSync(this.home, { recursive: true });
 		this.moveDesk();
@@ -83,12 +92,60 @@ export class ButterflyModule implements CoreModule {
 
 	start(): void {
 		this.core.db.run("UPDATE butterfly_intents SET state='needs_input',error='开工时后台中断，请确认后继续' WHERE state='starting'");
+		this.recovery.recoverInterrupted();
+		if (this.core.builtinActive.butterfly) this.resumeProduct();
+		else this.stopping = true;
+	}
+	resumeProduct(): void {
+		this.stopping = false;
+		this.progressSignal = new AbortController();
+		this.chat.resume();
+		this.core.autonomy.resumeProduct();
+		this.core.persona.proactive.resumeProduct();
+		clearInterval(this.timer);
 		this.timer = setInterval(() => { void this.tick().catch(error => this.core.log.warn("无法处理蝶君任务", error)); }, 1000); this.timer.unref();
 	}
 	async stop(): Promise<void> {
 		this.stopping = true; clearInterval(this.timer);
+		this.progressSignal.abort();
 		for (const q of this.questions.values()) q.abort();
 		await this.chat.drain();
+		await this.recoveryWork;
+	}
+	async suspendProduct(): Promise<void> {
+		const goals = this.core.module(GoalsModule);
+		const slots = this.core.sessionSlots().filter(slot => slot.sandboxed || goals?.executor.butterflyGoalForSlot(slot.slotId));
+		this.recovery.pause(slots, []);
+		this.recovery.pause([], goals?.executor.suspendButterfly() ?? []);
+		const jobs = this.core.db.all<{ id: string; slot_id: string; sandboxed: number }>("SELECT id,slot_id,sandboxed FROM jobs WHERE status='running'");
+		const stopping = this.stop();
+		const outcomes = await Promise.allSettled([
+			stopping, this.core.autonomy.suspendProduct(), this.core.suspendButterflyBackground(),
+			...slots.map(async slot => {
+				if (!slot.started) { await this.core.closeSlot(slot.slotId); return; }
+				slot.clearActiveQueue();
+				slot.ui.cancelAll();
+				await slot.abortActive();
+			}),
+			...jobs.filter(job => job.sandboxed || slots.some(slot => slot.slotId === job.slot_id))
+				.map(job => this.core.call("jobs.stop", { id: job.id })),
+		]);
+		const failure = outcomes.find(item => item.status === "rejected");
+		if (failure) {
+			this.core.log.warn("蝶君停用时部分工作还未确认停止", failure.reason);
+			throw new RpcError("busy", "蝶君正在停止，请稍后重试。");
+		}
+	}
+	assertRecoveryReady(slot: Slot): void {
+		if (this.recovery.waitsForRecovery(slot)) throw new RpcError("conflict", "先核对这条蝶君对话中断时的操作。");
+	}
+	blocksGoalRecovery(goalId: string): boolean { return this.recovery.blocksGoal(goalId); }
+	wasCompletedBeforeResume(slot: Slot, tool: string, input: unknown): boolean {
+		return this.recovery.completedBeforeResume(slot, tool, input);
+	}
+	toolSkipped(slot: Slot, callId: string): void { this.recovery.skipped(slot, callId); }
+	private assertActive(): void {
+		if (this.stopping || !this.core.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 	}
 	private ask(intent: Intent, slot: Slot): void {
 		if (this.questions.has(intent.id) || intent.start_at !== null && intent.state !== "needs_input") return;
@@ -132,6 +189,7 @@ export class ButterflyModule implements CoreModule {
 		this.core.broadcast({ event: "tasks.changed", taskId: intent.task_id });
 	}
 	async prepare(slotId: string, goal: string): Promise<Intent> {
+		this.assertActive();
 		if (this.stopping || this.core.maintenance) throw new RpcError("busy", "正在维护数据，请稍后开工");
 		if (this.preparing.has(slotId)) throw new RpcError("busy", "正在复述这项任务，请稍后");
 		const slot = this.core.slot(slotId);
@@ -158,7 +216,9 @@ export class ButterflyModule implements CoreModule {
 		if (slot.running) throw new RpcError("busy", "蝶君正在处理这个对话，请稍后再交办");
 		if (!goal.trim()) throw new RpcError("bad_request", "请写下要做的事");
 		if (!this.llm) throw new RpcError("not_configured", "任务复述模型尚未就绪");
-		const answer = await this.llm.complete(goal.slice(0, 12000), { system: '用用户的语言，用一两句话复述理解的任务和计划。只输出 JSON：{"restatement":"任务理解","plan":"打算怎么做","missing":[]}。只有缺少无法合理推断、会阻止开工的关键信息才在 missing 写问题，不问风格偏好。这里仅制定计划，不执行任何操作。', maxTokens: 700, timeoutMs: 30_000, sessionModel: slot.info().model });
+		const signal = this.progressSignal.signal;
+		const answer = await this.llm.complete(goal.slice(0, 12000), { system: '用用户的语言，用一两句话复述理解的任务和计划。只输出 JSON：{"restatement":"任务理解","plan":"打算怎么做","missing":[]}。只有缺少无法合理推断、会阻止开工的关键信息才在 missing 写问题，不问风格偏好。这里仅制定计划，不执行任何操作。', maxTokens: 700, timeoutMs: 30_000, sessionModel: slot.info().model, signal });
+		signal.throwIfAborted();
 		if (this.stopping) throw new RpcError("busy", "后台正在退出");
 		const draft = parseJsonAnswer<{ restatement?: string; plan?: string; missing?: unknown }>(answer);
 		if (!draft || typeof draft.restatement !== "string" || !draft.restatement.trim() || typeof draft.plan !== "string" || !draft.plan.trim() || !Array.isArray(draft.missing)) throw new RpcError("model", "没能复述任务，请重试");
@@ -196,13 +256,20 @@ export class ButterflyModule implements CoreModule {
 			this.core.db.run("UPDATE butterfly_intents SET state='started' WHERE id=?", id);
 			await running;
 		} catch (error) {
-			if (this.stopping) return;
+			if (this.stopping) {
+				if (!this.core.db.get("SELECT 1 FROM runs WHERE task_id=? AND started_at>=?", task.id, intent.created_at)) {
+					this.core.db.run("UPDATE butterfly_intents SET state='waiting',start_at=? WHERE id=?", intent.start_at ?? Date.now(), id);
+				}
+				return;
+			}
 			this.core.db.run("UPDATE butterfly_intents SET state='failed',error=? WHERE id=?", String(error), id);
 			this.core.db.run("UPDATE tasks SET status='failed',error=?,ended_at=?,updated_at=? WHERE id=?", String(error), Date.now(), Date.now(), task.id);
 			this.core.broadcast({ event: "tasks.changed", taskId: task.id });
 		}
 	}
 	async tick(): Promise<void> {
+		if (this.stopping || !this.core.builtinActive.butterfly || this.core.maintenance) return;
+		await this.resumeSavedWork();
 		if (!this.stopping) await this.chat.publishDeliveries();
 		if (this.stopping || this.core.maintenance) return;
 		for (const row of this.core.db.all<Intent>("SELECT * FROM butterfly_intents WHERE state='waiting' AND start_at IS NOT NULL AND start_at<=?", Date.now())) {
@@ -210,6 +277,41 @@ export class ButterflyModule implements CoreModule {
 			void work.finally(() => this.inFlight.delete(work)).catch((e) => this.core.log.warn("butterfly: start failed", e));
 		}
 	}
+
+	private resumeSavedWork(): Promise<void> {
+		return this.recoveryWork ??= this.recovery.resume(async progress => {
+			const signal = this.progressSignal.signal;
+			if (progress.goalId) {
+				const scheduler = this.core.module(GoalsModule)?.scheduler;
+				const goal = scheduler?.get(progress.goalId);
+				if (!goal || !["paused", "queued", "running"].includes(goal.status)) return "removed";
+				if (goal.stopIntent && goal.stopIntent !== "pause") return "removed";
+				if (goal.status === "paused" && progress.resumeGoal) scheduler!.control(goal.id, "resume", `butterfly-resume:${progress.id}`);
+				return progress.operations.length ? "pending" : "removed";
+			}
+			if (!progress.sessionFile || !existsSync(progress.sessionFile)) return "retry";
+			if (progress.sessionId && readSessionSnapshot(progress.sessionFile).getSessionId() !== progress.sessionId) return "retry";
+			if (progress.taskId) {
+				const scheduled = await this.core.module(SchedulerModule)?.resumeButterflyTask(progress.taskId, progress.sessionFile,
+					slot => this.recovery.prepareResume(slot, progress));
+				if (scheduled !== undefined) return scheduled ? "pending" : "retry";
+			}
+			const slot = await this.core.openSlot({ cwd: this.home, sandbox: true, sessionFile: progress.sessionFile, taskId: progress.taskId ?? undefined });
+			if (signal.aborted || !this.core.builtinActive.butterfly || slot.running || slot.readOnlyLegacy || !slot.sandboxed) return "retry";
+			this.recovery.prepareResume(slot, progress);
+			slot.taskId = progress.taskId;
+			const verified = progress.operations.filter(item => item.outcome === "completed").map(item => item.tool);
+			await slot.prompt(`从这条对话里已有的进度继续上次中断的工作。检查已有产物与工具结果。已核对完成的步骤不要重做${verified.length ? `（涉及工具：${verified.join("、")}）` : ""}。`);
+			return "pending";
+		}).then(() => {
+			const current = JSON.stringify(this.recovery.list());
+			if (this.lastRecovery !== current) {
+				this.lastRecovery = current;
+				this.core.broadcast({ event: "butterfly.recovery.changed" });
+			}
+		}).finally(() => { this.recoveryWork = undefined; });
+	}
+	private lastRecovery = '{"items":[]}';
 
 	isHome(cwd: string | null | undefined): boolean {
 		return samePath(cwd, this.home);
@@ -550,7 +652,9 @@ export class ButterflyModule implements CoreModule {
 		return delivery;
 	}
 
-	onRunStarted(slot: Slot): void {
+	onRunStarted(slot: Slot, run?: Run): void {
+		const goal = this.core.module(GoalsModule)?.executor.butterflyGoalForSlot(slot.slotId);
+		if (run && this.core.builtinActive.butterfly && (slot.sandboxed || goal)) this.recovery.started(slot, run, goal?.id);
 		if (this.stopping || !slot.sandboxed || this.known) return;
 		void this.outbox().then((files) => {
 			if (this.stopping) return;
@@ -559,9 +663,11 @@ export class ButterflyModule implements CoreModule {
 			if (!this.stopping) this.core.log.warn("butterfly: outbox baseline failed", error);
 		});
 	}
+	onSlotEvent(slot: Slot, event: AgentSessionEvent): void { this.recovery.event(slot, event); }
 
 	/** After 蝶君's run: tell the window what is new or changed in the outbox. */
 	onRunFinished(slot: Slot, run: Run): void {
+		this.recovery.finished(slot, run);
 		if (!slot.sandboxed || this.stopping) return;
 		void this.outbox().then((files) => {
 			if (this.stopping) return;
@@ -584,9 +690,24 @@ export class ButterflyModule implements CoreModule {
 
 	private register(): void {
 		const core = this.core;
+		core.register("butterfly.recovery", async () => {
+			if (this.core.builtinActive.butterfly && !this.stopping && !this.core.maintenance) await this.resumeSavedWork();
+			return this.recovery.list();
+		});
+		core.register("butterfly.resolveRecovery", async p => {
+			this.assertActive();
+			if (this.core.maintenance) throw new RpcError("busy", this.core.maintenance);
+			if (p.outcome !== "completed" && p.outcome !== "not_executed") throw new RpcError("bad_request", "请选择这项操作的实际结果。");
+			await this.recoveryWork;
+			this.assertActive();
+			this.recovery.resolve(requireStr(p.id, "id"), p.outcome);
+			await this.resumeSavedWork();
+			return this.recovery.list();
+		});
 		core.register("butterfly.tasks", () => this.tasks.list({ cwd: this.home, limit: 200 }).map((t) => this.view(t)));
 		core.register("butterfly.prepare", (p) => this.prepare(requireStr(p.slotId, "slotId"), requireStr(p.goal, "goal")));
 		core.register("butterfly.start", async (p) => {
+			this.assertActive();
 			const id = requireStr(p.id, "id");
 			if (typeof p.slotId === "string") {
 				const intent = core.db.get<Intent>("SELECT * FROM butterfly_intents WHERE id=?", id), slot = core.slot(p.slotId);
@@ -617,6 +738,7 @@ export class ButterflyModule implements CoreModule {
 		});
 		core.register("butterfly.outbox", () => this.outbox());
 		core.register("butterfly.handOff", async (p) => {
+			this.assertActive();
 			const note = this.tasks.getNote(requireStr(p.noteId, "noteId"));
 			if (!note) throw new RpcError("not_found", "这份写笺不存在");
 			if (!this.nativeFiles()) this.local(INBOX); // no task without a sandbox to run it in
@@ -626,6 +748,7 @@ export class ButterflyModule implements CoreModule {
 			return { task, prompt: this.composeHandOff(note, inbox) };
 		});
 		core.register("butterfly.import", async (p) => {
+			this.assertActive();
 			const paths = Array.isArray(p.paths) ? p.paths.filter((x): x is string => typeof x === "string") : [];
 			return { paths: await this.importPaths(paths) };
 		});

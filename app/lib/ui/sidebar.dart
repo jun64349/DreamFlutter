@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'keys.dart';
 import 'proto_icon.dart';
@@ -16,18 +17,17 @@ import '../state/agent_controller.dart';
 import '../state/preferences.dart';
 import '../theme.dart';
 import 'agent_scope.dart';
+import 'desktop_module_views.dart';
 import 'motion.dart';
 import 'conversation_actions.dart';
 import 'artifact_widgets.dart';
 import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 import 'window_frame.dart';
 import 'shell_widgets.dart';
+import 'sidebar_nav_row.dart';
 import 'onboarding_tour.dart';
 
-/// The one sidebar of the window (0.4, design option 3): 工作台 / 蝶君 at the
-/// top with new conversation, search and tasks; the conversations of the
-/// current workspace (or 蝶君's on its page); user avatar, spending and
-/// settings at the bottom. Its width is dragged on its right edge.
+/// The window's module navigation, current module sidebar, and global actions.
 class Sidebar extends StatefulWidget {
   const Sidebar({super.key, this.onCollapse});
   final VoidCallback? onCollapse;
@@ -62,20 +62,27 @@ class _SidebarState extends State<Sidebar> {
   @override void dispose() { _goalRequest++; _goalEvents?.cancel(); super.dispose(); }
   /// The width while it is being dragged (saved when the drag ends).
   double? _width;
-  final _searching = true;
 
   @override
   Widget build(BuildContext context) {
     final agent = AgentScope.of(context);
     final colors = context.colors;
     final section = agent.section;
-    final onButterfly = agent.butterflySpace;
-    // Whose conversations are listed: 蝶君's on its page, the workbench's everywhere else.
-    final AgentController? lists = onButterfly ? agent.butterfly : agent;
-    _watchGoalPaths(lists);
-    final usable = agent.status != ConnectionStatus.missingRuntime;
-    final width = (_width ?? agent.sidebarWidth).clamp(180.0, MediaQuery.sizeOf(context).width * 0.36);
+    final moduleId = agent.desktopModuleId;
+    final inDrawer = context.findAncestorWidgetOfExactType<Drawer>() != null;
+    final width = inDrawer
+        ? double.infinity
+        : (_width ?? agent.sidebarWidth).clamp(180.0, MediaQuery.sizeOf(context).width * .36);
     final name = (agent.coreSettings['userName'] as String? ?? '').trim();
+
+    // An external module supplies its own middle area, even while a global
+    // panel is open. Only the two built-in modules need session data here.
+    final onButterfly = agent.butterflySpace;
+    final lists = moduleId == null && agent.hasAvailableModule ? (onButterfly ? agent.butterfly : agent) : null;
+    _watchGoalPaths(lists);
+    final moduleView = agent.desktopPlugins.module(moduleId)?.module?.view;
+    final moduleSidebar = desktopModuleViews[moduleView]?.sidebarBuilder;
+    final sidebarId = moduleId ?? (onButterfly ? 'butterfly' : 'workbench');
 
     return _GoalDots(values: _goals, child: Stack(
       children: [
@@ -93,11 +100,25 @@ class _SidebarState extends State<Sidebar> {
                     const ButterflyMark(size: 24),
                     const SizedBox(width: 8),
                     // 侧栏通到窗口顶部：字标这一块也能拖动窗口（真窗口）。
-                    Expanded(child: _dragWindow(Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                      Flexible(child: Text('DreamFlutter', maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: context.serif(context.text.titleSmall).copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .2, color: colors.accent))),
-                      const SizedBox(width: 8),
-                      Text('梦蝶', style: context.text.bodySmall?.copyWith(fontSize: 11.5, color: colors.muted)),
-                    ]))),
+                    Expanded(
+                      child: _dragWindow(Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('DreamFlutter', style: context.serif(context.text.titleSmall).copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .2, color: colors.accent)),
+                              const SizedBox(width: 8),
+                              Text('梦蝶', style: context.text.bodySmall?.copyWith(fontSize: 11.5, color: colors.muted)),
+                            ],
+                          ),
+                        ),
+                      )),
+                    ),
                     _SideIconButton(
                       tooltip: '收起侧栏（${HeldKeys.primaryLabel} + B）',
                       icon: 'side',
@@ -105,63 +126,39 @@ class _SidebarState extends State<Sidebar> {
                     ),
                   ]),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                  child: TourAnchor('place-switch', child: _PlaceSwitch(
-                    butterfly: onButterfly,
-                    workbench: !onButterfly,
-                    onWorkbench: () => agent.showSection(AppSection.chat),
-                    onButterfly: () => agent.openButterfly(),
-                    butterflyBusy: (agent.butterfly?.backgroundRunning ?? 0) + ((agent.butterfly?.isRunning ?? false) ? 1 : 0) > 0 && !onButterfly,
-                    workbenchBusy: agent.backgroundRunning > 0 && section != AppSection.chat,
-                  )),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TourAnchor('nav-new', child: _NavRow(
-                        icon: 'plus',
-                        label: '新对话',
-                        onTap: usable && lists != null
-                            ? () {
-                                lists.newSession();
-                                agent.showSection(onButterfly ? AppSection.butterfly : AppSection.chat);
-                                if (onButterfly) agent.butterflyTab.value = ButterflyTab.talk;
-                              }
-                            : null,
-                      )),
-                      TourAnchor('nav-attention', child: _NavRow(
-                        icon: 'inbox',
-                        label: '等你处理',
-                        selected: section == AppSection.tasks,
-                        badge: shellPendingCount(agent) == 0 ? null : '${shellPendingCount(agent)}',
-                        onTap: () => agent.showSection(AppSection.tasks),
-                      )),
-                      if (onButterfly) _NavRow(icon: 'cal', label: '日程', selected: section == AppSection.schedules, onTap: () => agent.showSection(AppSection.schedules)),
-                      // 原型：记忆、技能右边是淡色「新 N」，不是红色角标（红色只给「等你处理」）。
-                      _NavRow(icon: 'memory', label: '记忆', selected: section == AppSection.memory, count: agent.pendingMemories == 0 ? null : '新 ${agent.pendingMemories}', onTap: () => agent.showSection(AppSection.memory)),
-                      _NavRow(icon: 'skills', label: '技能', selected: section == AppSection.library, dot: agent.pendingProposals > 0, onTap: () => agent.showSection(AppSection.library)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    // 0.8.3 (user test): 蝶君's side lists its conversations like the workbench — a click opens
-                    // one from any page; what needs you is in 「等你处理」, not on the list.
-                    child: lists == null
-                        ? const Padding(padding: EdgeInsets.all(10), child: SizedBox.shrink())
-                        : AgentScope(
-                            controller: lists,
-                            child: _SessionPane(key: ValueKey(lists.sandbox), searching: _searching, onCloseSearch: () {}),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Keep an open module's own tools in view when the
+                        // module list grows or the window gets shorter.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: constraints.maxHeight / 2),
+                          child: const SingleChildScrollView(
+                            key: ValueKey('desktop-module-navigation'),
+                            primary: false,
+                            padding: EdgeInsets.symmetric(horizontal: 10),
+                            child: _ModuleNavigation(),
                           ),
+                        ),
+                        Divider(height: 13, indent: 10, endIndent: 10, thickness: .5, color: colors.border),
+                        Expanded(
+                          child: Padding(
+                            key: ValueKey('desktop-module-sidebar-$sidebarId'),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: !agent.hasAvailableModule ? const SizedBox.shrink() : moduleId == null
+                                ? _BuiltInSidebar(owner: agent, lists: lists, butterfly: onButterfly)
+                                : Builder(builder: moduleSidebar ?? (_) => const SizedBox.shrink()),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const TourProgressCard(),
+                if (moduleId == null) const TourProgressCard(),
                 Padding(
+                  key: const ValueKey('desktop-sidebar-footer'),
                   padding: const EdgeInsets.fromLTRB(16, 8, 10, 10),
                   child: Row(children: [
                     Container(
@@ -171,32 +168,52 @@ class _SidebarState extends State<Sidebar> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(name.isEmpty ? '你' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.bodyMedium?.copyWith(fontSize: 13, color: colors.ink))),
-                    _SideIconButton(icon: 'coin', tooltip: '花费', selected: section == AppSection.spending, onPressed: () { agent.showSection(AppSection.spending); closeShellDrawer(context); }),
+                    _SideIconButton(
+                      key: const ValueKey('desktop-sidebar-spending'),
+                      icon: 'coin',
+                      tooltip: '花费',
+                      selected: section == AppSection.spending,
+                      onPressed: () {
+                        agent.showSection(AppSection.spending);
+                        closeShellDrawer(context);
+                      },
+                    ),
                     const SizedBox(width: 4),
-                    TourAnchor('settings-gear', child: _SideIconButton(icon: 'gear', tooltip: '设置', selected: section == AppSection.settings, onPressed: () { agent.showSection(AppSection.settings); closeShellDrawer(context); })),
+                    TourAnchor('settings-gear', child: _SideIconButton(
+                      key: const ValueKey('desktop-sidebar-settings'),
+                      icon: 'gear',
+                      tooltip: '设置',
+                      selected: section == AppSection.settings,
+                      onPressed: () {
+                        agent.showSection(AppSection.settings);
+                        closeShellDrawer(context);
+                      },
+                    )),
                   ]),
                 ),
               ],
             ),
           ),
         ),
-        Positioned(right: 0, top: 0, bottom: 0, child: Container(width: 0.5, color: colors.border)),
-        // Dragged here: the sidebar's width (Preferences.sidebarWidths).
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          child: ResizeHandle(
-            width: width,
-            min: Preferences.sidebarWidths.min,
-            max: Preferences.sidebarWidths.max,
-            onChanged: (w) => setState(() => _width = w),
-            onDone: (w) async {
-              await agent.setSidebarWidth(w);
-              if (mounted) setState(() => _width = null);
-            },
+        if (!inDrawer) ...[
+          Positioned(right: 0, top: 0, bottom: 0, child: Container(width: 0.5, color: colors.border)),
+          // Dragged here: the sidebar's width (Preferences.sidebarWidths).
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            child: ResizeHandle(
+              width: width,
+              min: Preferences.sidebarWidths.min,
+              max: Preferences.sidebarWidths.max,
+              onChanged: (w) => setState(() => _width = w),
+              onDone: (w) async {
+                await agent.setSidebarWidth(w);
+                if (mounted) setState(() => _width = null);
+              },
+            ),
           ),
-        ),
+        ],
       ],
     ));
   }
@@ -223,74 +240,140 @@ class ScheduleGoalDot extends StatelessWidget {
   }
 }
 
-/// 工作台 | 蝶君, the two places to work, with a dot when the other one is busy.
-class _PlaceSwitch extends StatelessWidget {
-  const _PlaceSwitch({
-    required this.workbench,
-    required this.butterfly,
-    required this.onWorkbench,
-    required this.onButterfly,
-    required this.workbenchBusy,
-    required this.butterflyBusy,
+/// 工作台 and 蝶君 lead the module list, below the Windows management action.
+class _ModuleNavigation extends StatelessWidget {
+  const _ModuleNavigation();
+
+  @override
+  Widget build(BuildContext context) {
+    final agent = AgentScope.of(context);
+    final id = agent.desktopModuleId;
+    final butterfly = agent.butterfly;
+    final butterflySelected = id == null && agent.butterflySpace;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (Platform.isWindows) ...[
+          _ModuleNavRow(
+            key: const ValueKey('desktop-module-nav-manage'),
+            label: '模块管理',
+            icon: const ProtoIcon('hub', size: 15),
+            selected: false,
+            onTap: () => agent.openSettings('插件'),
+          ),
+          const SizedBox(height: 2),
+        ],
+        TourAnchor(
+          'place-switch',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (agent.builtinAvailable('workbench')) _ModuleNavRow(
+                key: const ValueKey('desktop-module-nav-workbench'),
+                label: '工作台',
+                icon: const ProtoIcon('chat', size: 15),
+                selected: id == null && !agent.butterflySpace,
+                busy: agent.backgroundRunning > 0 && agent.section != AppSection.chat,
+                onTap: () => agent.showSection(AppSection.chat),
+              ),
+              if (agent.builtinAvailable('butterfly') && agent.builtinAvailable('workbench'))
+                const SizedBox(height: 2),
+              if (agent.builtinAvailable('butterfly')) TourAnchor(
+                'place-butterfly',
+                child: _ModuleNavRow(
+                  key: const ValueKey('desktop-module-nav-butterfly'),
+                  label: '蝶君',
+                  icon: const ButterflyMark(size: 15),
+                  selected: butterflySelected,
+                  busy: !butterflySelected &&
+                      ((butterfly?.backgroundRunning ?? 0) > 0 || (butterfly?.isRunning ?? false)),
+                  onTap: () => agent.openButterfly(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final entry in agent.desktopPlugins.activeModules)
+          if (entry.module case final module?)
+            if (desktopModuleViews[module.view] case final view?) ...[
+              const SizedBox(height: 2),
+              _ModuleNavRow(
+                key: ValueKey('desktop-module-nav-${module.id}'),
+                label: entry.title,
+                icon: ProtoIcon(view.icon, size: 15),
+                selected: id == module.id,
+                onTap: () => agent.openDesktopModule(module.id),
+              ),
+            ],
+      ],
+    );
+  }
+}
+
+class _ModuleNavRow extends StatelessWidget {
+  const _ModuleNavRow({
+    required super.key,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.busy = false,
   });
 
-  final bool workbench;
-  final bool butterfly;
-  final VoidCallback onWorkbench;
-  final VoidCallback onButterfly;
-  final bool workbenchBusy;
-  final bool butterflyBusy;
+  final String label;
+  final Widget icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final geometry = context.painting.craftGeometry;
     final shape = craftButtonShape(geometry);
-    Widget half(
-      String label,
-      Widget icon,
-      bool selected,
-      bool busy,
-      VoidCallback onTap,
-    ) => Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
+    final foreground = selected ? colors.ink : colors.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
         child: CraftSelectionSurface(
           selected: selected,
           child: CraftControlMark(
             geometry: geometry,
-            color: selected
-                ? colors.accent.withValues(alpha: .7)
-                : Colors.transparent,
+            color: selected ? colors.accent.withValues(alpha: .7) : Colors.transparent,
             selected: selected,
             child: Material(
               color: Colors.transparent,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 customBorder: shape,
-                hoverColor: colors.accent.withValues(alpha: .06),
+                hoverColor: colors.accent.withValues(alpha: .08),
+                focusColor: colors.accent.withValues(alpha: .18),
                 onTap: () {
                   onTap();
                   closeShellDrawer(context);
                 },
-                child: SizedBox(
-                  height: 28,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      IconTheme(
-                        data: IconThemeData(
-                          color: selected ? colors.ink : colors.muted,
-                        ),
-                        child: icon,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        label,
-                        style: context.text.bodyMedium?.copyWith(
-                          fontSize: 13,
-                          color: selected ? colors.ink : colors.muted,
-                          fontWeight: selected ? FontWeight.w600 : null,
+                      IconTheme(data: IconThemeData(color: foreground), child: icon),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodyMedium?.copyWith(
+                            fontSize: 13,
+                            color: foreground,
+                            fontWeight: selected ? FontWeight.w600 : null,
+                          ),
                         ),
                       ),
                       if (busy) ...[
@@ -309,83 +392,83 @@ class _PlaceSwitch extends StatelessWidget {
         ),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        children: [
-          half(
-            '工作台',
-            const ProtoIcon('chat', size: 14),
-            workbench,
-            workbenchBusy,
-            onWorkbench,
-          ),
-          const SizedBox(width: 2),
-          TourAnchor('place-butterfly', child: half(
-            '蝶君',
-            const ButterflyMark(size: 15),
-            butterfly,
-            butterflyBusy,
-            onButterfly,
-          )),
-        ],
-      ),
-    );
   }
 }
 
-/// A row near the top of the sidebar (new conversation, search, tasks).
-/// 原型 .nav：16 细线图标（muted，选中时强调色）、13.5 字、行高约 32、圆角 8；
-/// 选中时 accentSoft 底、字 500、左边 2px 强调色条（v1-art.css `.nav.on`）。
-/// 右边：红色角标 [badge]（只给「等你处理」）、淡色计数 [count]（「新 3」）或赭色小圆点 [dot]。
-class _NavRow extends StatelessWidget {
-  const _NavRow({required this.icon, required this.label, required this.onTap, this.selected = false, this.badge, this.count, this.dot = false});
+class _BuiltInSidebar extends StatelessWidget {
+  const _BuiltInSidebar({
+    required this.owner,
+    required this.lists,
+    required this.butterfly,
+  });
 
-  final String icon;
-  final String label;
-  final VoidCallback? onTap;
-  final bool selected;
-  final String? badge;
-  final String? count;
-  final bool dot;
+  final AgentController owner;
+  final AgentController? lists;
+  final bool butterfly;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Tooltip(
-      message: label,
-      child: PressFeedback(
-        enabled: onTap != null,
-        child: CraftSelectionSurface(selected: selected, child: Material(
-          color: Colors.transparent,
-          shape: craftButtonShape(context.painting.craftGeometry),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap == null ? null : () { onTap!(); closeShellDrawer(context); },
-            child: Container(
-              height: 32,
-              decoration: BoxDecoration(border: Border(left: BorderSide(color: selected ? colors.accent : Colors.transparent, width: 2))),
-              child: Row(children: [
-                const SizedBox(width: 8),
-                ProtoIcon(icon, color: selected ? colors.accent : colors.muted),
-                const SizedBox(width: 11),
-                Expanded(child: Text(label, style: context.text.bodyMedium?.copyWith(fontSize: 13.5, fontWeight: selected ? FontWeight.w500 : null, color: onTap == null ? colors.muted : (selected ? colors.ink : colors.ink2)))),
-                if (badge != null) ShellCount(count: badge!),
-                if (count != null) Text(count!, style: context.text.bodySmall?.copyWith(fontSize: 11.5, color: colors.muted)),
-                if (dot) Container(width: 7, height: 7, decoration: BoxDecoration(color: colors.ochre, shape: BoxShape.circle)),
-                const SizedBox(width: 10),
-              ]),
-            ),
-          ),
+    final section = owner.section;
+    final pending = shellPendingCount(owner);
+    final sessions = lists;
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TourAnchor('nav-new', child: SidebarNavRow(
+          icon: 'plus',
+          label: '新对话',
+          onTap: owner.status != ConnectionStatus.missingRuntime && sessions != null
+              ? () {
+                  sessions.newSession();
+                  owner.showSection(butterfly ? AppSection.butterfly : AppSection.chat);
+                  if (butterfly) owner.butterflyTab.value = ButterflyTab.talk;
+                }
+              : null,
         )),
-      ),
+        TourAnchor('nav-attention', child: SidebarNavRow(
+          icon: 'inbox',
+          label: '等你处理',
+          selected: section == AppSection.tasks,
+          badge: pending == 0 ? null : '$pending',
+          onTap: () => owner.showSection(AppSection.tasks),
+        )),
+        if (butterfly)
+          SidebarNavRow(
+            icon: 'cal',
+            label: '日程',
+            selected: section == AppSection.schedules,
+            onTap: () => owner.showSection(AppSection.schedules),
+          ),
+        SidebarNavRow(
+          icon: 'memory',
+          label: '记忆',
+          selected: section == AppSection.memory,
+          count: owner.pendingMemories == 0 ? null : '新 ${owner.pendingMemories}',
+          onTap: () => owner.showSection(AppSection.memory),
+        ),
+        SidebarNavRow(
+          icon: 'skills',
+          label: '技能',
+          selected: section == AppSection.library,
+          dot: owner.pendingProposals > 0,
+          onTap: () => owner.showSection(AppSection.library),
+        ),
+        const SizedBox(height: 14),
+      ],
+    );
+    if (sessions == null) {
+      return SingleChildScrollView(primary: false, child: actions);
+    }
+    return AgentScope(
+      controller: sessions,
+      child: _SessionPane(leading: actions),
     );
   }
 }
 
 /// 原型 .ib：26 方、圆角 8 的纯图标钮（侧栏收起、花费、设置），名字只在悬停时出现。
 class _SideIconButton extends StatelessWidget {
-  const _SideIconButton({required this.icon, required this.tooltip, required this.onPressed, this.selected = false});
+  const _SideIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed, this.selected = false});
 
   final String icon;
   final String tooltip;
@@ -425,6 +508,17 @@ class _SideIconButton extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Workspace switcher
 // ---------------------------------------------------------------------------
+
+final workspaceMenu = MenuController();
+final _workspaceButtonKey = GlobalKey();
+
+/// Opens the same menu as the workspace button, bringing its anchor into view.
+void openSidebarWorkspaceMenu() {
+  final anchor = _workspaceButtonKey.currentContext;
+  if (anchor == null) return;
+  anchor.findRenderObject()?.showOnScreen();
+  workspaceMenu.open();
+}
 
 /// The workspace, at the top of the workbench's sidebar (0.8.2, user test: it was in the title
 /// bar, away from the conversations it lists). Ctrl O opens the same menu.
@@ -467,7 +561,7 @@ class _SidebarWorkspaceButtonState extends State<SidebarWorkspaceButton>{
     final itemStyle = MenuItemButton.styleFrom(minimumSize: const Size(320, 48), padding: const EdgeInsets.symmetric(horizontal: 10));
     return TourAnchor('workspace', child: MenuAnchor(
       controller: workspaceMenu,
-      onOpen:loadCounts,
+      onOpen: loadCounts,
       alignmentOffset: const Offset(0, 6),
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(colors.card),
@@ -668,11 +762,9 @@ class _WorkspaceRow extends StatelessWidget {
 
 /// Search box above either the session list or the search results.
 class _SessionPane extends StatefulWidget {
-  const _SessionPane({super.key, required this.searching, required this.onCloseSearch});
+  const _SessionPane({required this.leading});
 
-  /// The search box is open (the sidebar's 「搜索」).
-  final bool searching;
-  final VoidCallback onCloseSearch;
+  final Widget leading;
 
   @override
   State<_SessionPane> createState() => _SessionPaneState();
@@ -698,6 +790,7 @@ class _SessionPaneState extends State<_SessionPane> {
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyK) return false;
     final keys = HardwareKeyboard.instance;
     if (!HeldKeys.primaryOnly || keys.isAltPressed || keys.isShiftPressed || !mounted) return false;
+    _focus.context?.findRenderObject()?.showOnScreen();
     _focus.requestFocus();
     _query.selection = TextSelection(baseOffset: 0, extentOffset: _query.text.length);
     return true;
@@ -734,74 +827,62 @@ class _SessionPaneState extends State<_SessionPane> {
   }
 
   @override
-  void didUpdateWidget(_SessionPane old) {
-    super.didUpdateWidget(old);
-    if (old.searching && !widget.searching) {
-      _query.clear();
-      _debounce?.cancel();
-      ++_generation;
-      _hits = null;
-      _searching = false;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final agent = AgentScope.of(context);
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.searching) ...[
-        // 原型 .search：主题浅染、圆角 8，聚焦时才显示边框。
-        SizedBox(
-          height: 32,
-          child: TextField(
-            key: const ValueKey('sidebar-search'),
-            controller: _query,
-            focusNode: _focus,
-            onChanged: _onChanged,
-            style: context.text.bodySmall?.copyWith(fontSize: 12.5, color: colors.ink),
-            decoration: InputDecoration(
-              hintText: '搜索对话',
-              hintStyle: context.text.bodySmall?.copyWith(fontSize: 12.5, color: colors.muted),
-              isDense: true,
-              filled: true,
-              fillColor: colors.accent.withValues(alpha: .055),
-              prefixIcon: Padding(padding: const EdgeInsets.only(left: 10, right: 8), child: ProtoIcon('search', size: 14, color: colors.muted)),
-              prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 14),
-              suffixIcon: _query.text.isEmpty
-                  ? Padding(padding: const EdgeInsets.only(right: 10), child: Text('${HeldKeys.primaryLabel} K', style: TextStyle(fontSize: 11, color: colors.muted)))
-                  : IconButton(
-                      tooltip: '清除搜索',
-                      iconSize: 14,
-                      onPressed: () {
-                        _query.clear();
-                        _onChanged('');
-                      },
-                      icon: ProtoIcon('x', size: 14, color: colors.muted),
-                    ),
-              suffixIconConstraints: const BoxConstraints(minHeight: 14),
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              border: craftInputBorder(context.painting.craftGeometry, radius: 8),
-              enabledBorder: craftInputBorder(context.painting.craftGeometry, radius: 8),
-              focusedBorder: craftInputBorder(context.painting.craftGeometry, radius: 8, side: BorderSide(color: colors.accent.withValues(alpha: .65))),
+    return CustomScrollView(
+      primary: false,
+      slivers: [
+        SliverToBoxAdapter(child: widget.leading),
+        SliverToBoxAdapter(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
+            child: TextField(
+              key: const ValueKey('sidebar-search'),
+              controller: _query,
+              focusNode: _focus,
+              onChanged: _onChanged,
+              style: context.text.bodySmall?.copyWith(fontSize: 12.5, color: colors.ink),
+              decoration: InputDecoration(
+                hintText: '搜索对话',
+                hintStyle: context.text.bodySmall?.copyWith(fontSize: 12.5, color: colors.muted),
+                isDense: true,
+                filled: true,
+                fillColor: colors.accent.withValues(alpha: .055),
+                prefixIcon: Padding(padding: const EdgeInsets.only(left: 10, right: 8), child: ProtoIcon('search', size: 14, color: colors.muted)),
+                prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 14),
+                suffixIcon: _query.text.isEmpty
+                    ? Padding(padding: const EdgeInsets.only(right: 10), child: Text('${HeldKeys.primaryLabel} K', style: TextStyle(fontSize: 11, color: colors.muted)))
+                    : IconButton(
+                        tooltip: '清除搜索',
+                        iconSize: 14,
+                        onPressed: () {
+                          _query.clear();
+                          _onChanged('');
+                        },
+                        icon: ProtoIcon('x', size: 14, color: colors.muted),
+                      ),
+                suffixIconConstraints: const BoxConstraints(minHeight: 14),
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                border: craftInputBorder(context.painting.craftGeometry, radius: 8),
+                enabledBorder: craftInputBorder(context.painting.craftGeometry, radius: 8),
+                focusedBorder: craftInputBorder(context.painting.craftGeometry, radius: 8, side: BorderSide(color: colors.accent.withValues(alpha: .65))),
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        ],
-        // Workspace button: only for the workbench (not 蝶君), below the search
-        // box and above the conversation list (2026-11-15 user decision).
+        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        // 0.8.3: only the workbench has a workspace picker, below search.
         if (!agent.sandbox) ...[
-          const SidebarWorkspaceButton(),
-          const SizedBox(height: 4),
+          SliverToBoxAdapter(child: SidebarWorkspaceButton(key: _workspaceButtonKey)),
+          const SliverToBoxAdapter(child: SizedBox(height: 4)),
         ],
-        Expanded(
-          child: _error != null ? Text(_error!, style: TextStyle(color: colors.danger)) : _hits != null || _searching
-              ? _SearchResults(hits: _hits ?? const {}, searching: _searching)
-              : _SessionList(entries: agent.sidebar),
-        ),
+        if (_error case final error?)
+          SliverToBoxAdapter(child: Text(error, style: TextStyle(color: colors.danger)))
+        else if (_hits != null || _searching)
+          _SearchResults(hits: _hits ?? const {}, searching: _searching)
+        else
+          _SessionList(entries: agent.sidebar),
       ],
     );
   }
@@ -817,10 +898,21 @@ class _SearchResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final groups = {'conversations': '对话', 'files': '产物', 'memories': '记忆'};
-    if (searching) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-    if (groups.keys.every((key) => jsonRows(hits[key]).isEmpty)) return Text('没有找到', style: context.text.bodySmall?.copyWith(color: colors.muted));
+    if (searching) {
+      return const SliverToBoxAdapter(
+        child: Center(child: Padding(
+          padding: EdgeInsets.all(8),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        )),
+      );
+    }
+    if (groups.keys.every((key) => jsonRows(hits[key]).isEmpty)) {
+      return SliverToBoxAdapter(
+        child: Text('没有找到', style: context.text.bodySmall?.copyWith(color: colors.muted)),
+      );
+    }
     final agent = AgentScope.read(context);
-    return ListView(
+    return SliverList.list(
       children: [
         for (final group in groups.entries) if (jsonRows(hits[group.key]).isNotEmpty) ...[
         Padding(padding: const EdgeInsets.fromLTRB(6, 10, 6, 4), child: Text(group.value, style: context.label)),
@@ -834,6 +926,7 @@ class _SearchResults extends StatelessWidget {
                 agent.entryTarget.value = target['entryId'] as String?;
                 agent.main.showSection(agent.sandbox ? AppSection.butterfly : AppSection.chat);
                 if (agent.sandbox) agent.main.butterflyTab.value = ButterflyTab.talk;
+                if (context.mounted) closeShellDrawer(context);
               } else if (group.key == 'files') {
                 final path = target['path'] ?? hit['path'];
                 if (path is String && context.mounted) await showFilePreview(context, path);
@@ -908,23 +1001,59 @@ class _SessionListState extends State<_SessionList> {
     return '更早';
   }
 
-  void _toggleParent(String path) {
+  void _toggleParent(String path, BuildContext tile, int childCount) {
+    final wasExpanded = _expandedParents.contains(path);
     setState(() {
-      if (_expandedParents.contains(path)) {
+      if (wasExpanded) {
         _expandedParents.remove(path);
       } else {
         _expandedParents.add(path);
       }
     });
+    if (!wasExpanded) unawaited(_revealBranches(path, tile, childCount));
+  }
+
+  Future<void> _revealBranches(String path, BuildContext tile, int childCount) async {
+    final position = Scrollable.maybeOf(tile)?.position;
+    if (position == null || position.isScrollingNotifier.value) return;
+    final start = position.pixels;
+    final duration = AppTokens.motion(tile, AppTokens.medium);
+    // Wait for the inserted sliver rows to give the scroll view its new extent.
+    await WidgetsBinding.instance.endOfFrame;
+    if (duration > Duration.zero) await Future<void>.delayed(duration);
+    if (!mounted || !tile.mounted || !_expandedParents.contains(path) ||
+        position.pixels != start || position.isScrollingNotifier.value) {
+      return;
+    }
+
+    final row = tile.findRenderObject();
+    if (row is! RenderBox || !row.hasSize) return;
+    final viewport = RenderAbstractViewport.maybeOf(row);
+    if (viewport == null) return;
+    final bottomOffset = viewport.getOffsetToReveal(row, 1).offset;
+    final branchHeight = (position.viewportDimension - row.size.height)
+        .clamp(0.0, row.size.height * childCount);
+    final target = (bottomOffset + branchHeight)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (target <= start) return;
+    if (duration == Duration.zero) {
+      position.jumpTo(target);
+    } else {
+      await position.animateTo(target, duration: duration, curve: AppTokens.curve);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.entries.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: AppTokens.pad),
-        child: Text(
-          '还没有对话', style: context.text.bodySmall?.copyWith(color: context.colors.muted)),
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppTokens.pad),
+          child: Text(
+            '还没有对话',
+            style: context.text.bodySmall?.copyWith(color: context.colors.muted),
+          ),
+        ),
       );
     }
     final rows = <Widget>[];
@@ -975,7 +1104,9 @@ class _SessionListState extends State<_SessionList> {
             entry: parent,
             hasChildren: hasChildren,
             isExpanded: isExpanded,
-            onToggleChildren: hasChildren ? () => _toggleParent(parent.path) : null,
+            onToggleChildren: hasChildren
+                ? (tile) => _toggleParent(parent.path, tile, children.length)
+                : null,
             childCount: children.length,
           ),
         ),
@@ -995,7 +1126,7 @@ class _SessionListState extends State<_SessionList> {
       }
     }
 
-    return ShellAnimatedList(children: rows);
+    return ShellAnimatedSliverList(children: rows);
   }
 }
 
@@ -1012,7 +1143,7 @@ class _SessionTile extends StatefulWidget {
   final SidebarEntry entry;
   final bool hasChildren;
   final bool isExpanded;
-  final VoidCallback? onToggleChildren;
+  final ValueChanged<BuildContext>? onToggleChildren;
   final int childCount;
 
   @override
@@ -1111,6 +1242,7 @@ class _SessionTileState extends State<_SessionTile> {
                 // From the tasks or memory page too: show the conversation.
                 agent.showSection(agent.sandbox ? AppSection.butterfly : AppSection.chat);
                 if (agent.sandbox) agent.main.butterflyTab.value = ButterflyTab.talk;
+                closeShellDrawer(context);
               },
               child: Container(
                 padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
@@ -1125,7 +1257,7 @@ class _SessionTileState extends State<_SessionTile> {
                         message: widget.isExpanded ? '收起分支' : '展开 ${widget.childCount} 个分支',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap: widget.onToggleChildren,
+                          onTap: () => widget.onToggleChildren?.call(context),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [

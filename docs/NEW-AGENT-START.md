@@ -1,5 +1,9 @@
 # 新 Agent 接手须知（换平台用，2026-11-14）
 
+> Windows 2.0.0-preview.3 在 `E:\claude\DreamFlutter-2.0`。开发模块先读[统一模块接口](api/module-interfaces.md)与[会话、工具和记忆](api/module-conversations.md)，再按[版本说明](releases/v2.0.0-preview.3.md)验证。以下记录保留历次版本背景。
+
+> **上一版 Windows 预览为 2.0.0-preview.2。** 1.1.0 的源码已推送至 `codex/v1.1.0`。Windows 模块在 `E:\claude\DreamFlutter-2.0` 开发。先读[预览版说明](releases/v2.0.0-preview.2.md)、[交接记录](HANDOFF.md)与[模块和 Agent 能力接口约定](architecture/module-capabilities.md)。下文为此前版本的工作约定。
+
 > **当前工作树推进 V1.1.0**（用户 2026-11-20 定）。本阶段只做 Windows，macOS 迁移等 V2.0.0 完成后启动。目标是将现有平台迁到官方 DSH 后台，既有功能尽量内置为固定系统插件，重点验收蝶君摆脱 Linux 后的原生工作空间。先看 [roadmap 页首](roadmap.md) 和 [HANDOFF 顶部](HANDOFF.md)。下面保留 1.0 的历史交接。
 
 > **到 1.0 的最后路线（用户 2026-11-17 定，唯一有效顺序，不要另起规划）**：0.13.0（已完成）→ 0.13.1 修真实验证剩余问题 → 完整安装与升级验证 → 性能与包体瘦身、启动速度、安装流程 → 降低上手门槛 → 1.0 preview 打包推送 → preview 阶段做朋友内测 → 1.0 正式版。详表见 [roadmap 页首★节](roadmap.md)。本文第五节「到 1.0 还要做的事」是旧写法，以这里为准。

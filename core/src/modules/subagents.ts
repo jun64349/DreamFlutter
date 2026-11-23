@@ -137,9 +137,11 @@ export class SubagentsModule implements CoreModule {
 		onUpdate: ((result: { content: { type: "text"; text: string }[]; details: SubagentDetails }) => void) | undefined,
 	): Promise<{ content: { type: "text"; text: string }[]; details: SubagentDetails }> {
 		const parent = this.core.slot(parentSlotId);
-		const stopFromWindow = new AbortController();
-		const runSignal = signal ? AbortSignal.any([signal, stopFromWindow.signal]) : stopFromWindow.signal;
-		const job = this.core.module(JobsModule)?.trackSubagent(parent, cwd, description, () => stopFromWindow.abort());
+		const stopFromJob = new AbortController();
+		const userStopReason = new Error("The user stopped the subagent.");
+		const runSignal = signal ? AbortSignal.any([signal, stopFromJob.signal]) : stopFromJob.signal;
+		const job = this.core.module(JobsModule)?.trackSubagent(parent, cwd, description, source =>
+			stopFromJob.abort(source === "user" ? userStopReason : undefined));
 		const details: SubagentDetails = {
 			role: role.id,
 			roleName: role.name,
@@ -173,8 +175,9 @@ export class SubagentsModule implements CoreModule {
 			const reply = final ? report : lastReply;
 			details.resultKind = final ? "final" : reply ? "partial" : "none";
 			update();
+			const cancellation = runSignal.reason === userStopReason ? userStopReason.message + " " : "子 Agent 已停止。";
 			const reason = details.stoppedBy === "maxTurns" ? `子 Agent 达到 ${role.maxTurns} 轮上限。`
-				: details.stoppedBy === "aborted" ? "子 Agent 已停止。"
+				: details.stoppedBy === "aborted" ? cancellation
 				: details.stoppedBy === "maxTokens" ? "子 Agent 的回复达到输出上限。"
 				: details.error ? "子 Agent 执行失败。" : "";
 			const text = final ? reply

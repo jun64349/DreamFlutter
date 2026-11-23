@@ -11,6 +11,7 @@ import 'agent_scope.dart';
 import 'onboarding_tour.dart' show TourAnchor;
 import 'butterfly_page.dart';
 import 'chat_view.dart';
+import 'desktop_module_views.dart';
 import 'extension_dialogs.dart';
 import 'library_page.dart';
 import 'memory_page.dart';
@@ -34,11 +35,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const _overlaySections = {AppSection.settings, AppSection.memory, AppSection.library, AppSection.spending};
   StreamSubscription<String>? _toasts;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   var _collapsed = false;
-  var _baseSection = AppSection.chat;
 
   /// Pages opened at least once (kept alive afterwards).
   final _visited = <AppSection>{};
@@ -50,13 +49,14 @@ class _HomePageState extends State<HomePage> {
     final keys = HardwareKeyboard.instance;
     if (Platform.isWindows && event.physicalKey == PhysicalKeyboardKey.keyU &&
         !keys.isMetaPressed && !keys.isAltPressed && agent.backend.isConnected &&
-        (ModalRoute.of(context)?.isCurrent ?? true) && !_overlaySections.contains(agent.section) &&
+        (ModalRoute.of(context)?.isCurrent ?? true) && !agent.section.isOverlay &&
         agent.desktopPlugins.opensSpending('KeyU', control: HeldKeys.control, shift: HeldKeys.shift)) {
       agent.showSection(AppSection.spending);
       return true;
     }
-    if (event.logicalKey == LogicalKeyboardKey.escape && _overlaySections.contains(agent.section)) {
-      agent.showSection(_baseSection);
+    if (event.logicalKey == LogicalKeyboardKey.escape && agent.section.isOverlay &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      agent.showSection(agent.baseSection);
       return true;
     }
     if (event.logicalKey != LogicalKeyboardKey.keyB) return false;
@@ -98,10 +98,11 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final agent = AgentScope.of(context);
-    if (!_overlaySections.contains(agent.section)) _baseSection = agent.section;
-    if (!_overlaySections.contains(agent.section)) _visited.add(agent.section);
+    final baseSection = agent.baseSection;
+    _visited.add(baseSection);
+    final module = agent.desktopPlugins.module(agent.desktopModuleId)?.module;
     RichRenderer.configure((agent.coreInfo['port'] as num?)?.toInt());
-    void close() => agent.showSection(_baseSection);
+    void close() => agent.showSection(agent.baseSection);
     return ExtensionDialogHost(
       child: LayoutBuilder(builder: (context, constraints) {
         final narrow = constraints.maxWidth < 860;
@@ -112,7 +113,7 @@ class _HomePageState extends State<HomePage> {
           contentOnly: true,
           showCaptionButtons: false,
           captionInset: panelVisible ? 0 : captionInset,
-          active: _baseSection == section,
+          active: baseSection == section,
           leading: narrow || _collapsed ? IconButton(
             tooltip: narrow ? '打开侧栏' : '展开侧栏（${HeldKeys.primaryLabel} + B）',
             onPressed: narrow ? () => _scaffoldKey.currentState?.openDrawer() : () => setState(() => _collapsed = false),
@@ -124,23 +125,37 @@ class _HomePageState extends State<HomePage> {
           header(section),
           Expanded(child: page),
         ]);
+        final modulePage = desktopModuleViews[module?.view]?.page;
         final pages = ShellPageMotion(
-          page: _baseSection,
-          child: IndexedStack(index: _baseSection.index, sizing: StackFit.expand, children: [
-            TickerMode(enabled: _baseSection == AppSection.chat, child: ChatView(
+          page: (baseSection, module?.id),
+          child: IndexedStack(index: baseSection.index, sizing: StackFit.expand, children: [
+            if (agent.builtinAvailable('workbench')) TickerMode(enabled: baseSection == AppSection.chat, child: ChatView(
               captionInset: captionInset,
               headerBuilder: (panelVisible) => header(AppSection.chat, panelVisible: panelVisible),
-            )),
-            _visited.contains(AppSection.butterfly) ? TickerMode(enabled: _baseSection == AppSection.butterfly, child: ButterflyPage(
+            )) else const SizedBox(),
+            agent.builtinAvailable('butterfly') && _visited.contains(AppSection.butterfly) ? TickerMode(enabled: baseSection == AppSection.butterfly, child: ButterflyPage(
               captionInset: captionInset,
               headerBuilder: (panelVisible) => header(AppSection.butterfly, panelVisible: panelVisible),
             )) : const SizedBox(),
-            _visited.contains(AppSection.tasks) ? pageWithHeader(AppSection.tasks, const TourAnchor('attention-page', child: AttentionPage())) : const SizedBox(),
+            agent.hasAvailableModule && _visited.contains(AppSection.tasks) ? pageWithHeader(AppSection.tasks, const TourAnchor('attention-page', child: AttentionPage())) : const SizedBox(),
             const SizedBox(),
             const SizedBox(),
             const SizedBox(),
             const SizedBox(),
-            _visited.contains(AppSection.schedules) ? pageWithHeader(AppSection.schedules, const SchedulePage()) : const SizedBox(),
+            agent.builtinAvailable('butterfly') && _visited.contains(AppSection.schedules) ? pageWithHeader(AppSection.schedules, const SchedulePage()) : const SizedBox(),
+            if (baseSection == AppSection.desktopModule && modulePage != null)
+              ExcludeFocus(
+                excluding: agent.section.isOverlay,
+                child: Offstage(
+                  offstage: agent.section.isOverlay,
+                  child: pageWithHeader(AppSection.desktopModule, KeyedSubtree(
+                    key: ValueKey('desktop-module-view-${module!.id}'),
+                    child: modulePage,
+                  )),
+                ),
+              )
+            else
+              const SizedBox(),
           ]),
         );
         return Scaffold(

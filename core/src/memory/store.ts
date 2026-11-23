@@ -52,6 +52,7 @@ export interface CommitInput {
 }
 
 export interface ListFilter {
+	id?: string;
 	statuses?: readonly ItemStatus[];
 	/** Only what a session with these scopes may read. */
 	set?: ScopeSet;
@@ -61,6 +62,8 @@ export interface ListFilter {
 	pinned?: boolean;
 	query?: string;
 	limit?: number;
+	/** User-authorized personal memory exposed to independent product modules. */
+	moduleShared?: boolean;
 }
 
 interface ItemRow {
@@ -208,6 +211,31 @@ export class MemoryStore {
 		const statuses = filter.statuses ?? LIVE_STATUSES;
 		const where = [`status IN (${statuses.map(() => "?").join(",")})`];
 		const params: (string | number)[] = [...statuses];
+		if (filter.id !== undefined) {
+			where.push("id = ?");
+			params.push(filter.id);
+		}
+		if (filter.moduleShared) {
+			// Confidence is also set by automation. Require an actual user operation
+			// on these contents and scope; a later pin or status change grants nothing.
+			where.push("scope = 'global' AND kind IN ('preference', 'background')");
+			where.push(`EXISTS (
+				SELECT 1 FROM memory_ops o
+				JOIN memory_versions v ON v.item_id = o.item_id AND v.version = o.after_version
+				LEFT JOIN memory_versions old ON old.item_id = o.item_id AND old.version = o.before_version
+				WHERE o.item_id = memory_items.id AND o.actor = 'user' AND o.undone_at IS NULL
+				AND json_extract(v.snapshot, '$.scope') = memory_items.scope
+				AND json_extract(v.snapshot, '$.kind') = memory_items.kind
+				AND json_extract(v.snapshot, '$.content') = memory_items.content
+				AND json_extract(v.snapshot, '$.conditions') IS memory_items.conditions
+				AND (o.kind = 'add' OR (o.kind = 'edit' AND old.snapshot IS NOT NULL AND (
+					json_extract(old.snapshot, '$.scope') IS NOT memory_items.scope
+					OR json_extract(old.snapshot, '$.kind') IS NOT memory_items.kind
+					OR json_extract(old.snapshot, '$.content') IS NOT memory_items.content
+					OR json_extract(old.snapshot, '$.conditions') IS NOT memory_items.conditions
+				)))
+			)`);
+		}
 		if (filter.scope) {
 			where.push("scope = ?");
 			params.push(filter.scope);

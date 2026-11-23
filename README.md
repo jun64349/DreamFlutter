@@ -12,19 +12,23 @@
 <p align="center">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-4a6fa5">
   <img alt="ui" src="https://img.shields.io/badge/UI-Flutter%20Desktop-02569B">
-  <img alt="core" src="https://img.shields.io/badge/core-Node.js%2022%20%2B%20Pi%20SDK-3c873a">
-  <img alt="sandbox" src="https://img.shields.io/badge/sandbox-WSL2-6e4a9e">
-  <img alt="status" src="https://img.shields.io/badge/version-1.0.0--preview.2-ca704d">
+  <img alt="core" src="https://img.shields.io/badge/core-Node.js%2024%20%2B%20DeepSeek%20Harness-3c873a">
+  <img alt="sandbox" src="https://img.shields.io/badge/sandbox-Windows%20AppContainer-6e4a9e">
+  <img alt="status" src="https://img.shields.io/badge/version-2.0.0--preview.3-ca704d">
 </p>
 
-> **English in one paragraph** — DreamFlutter is a local-first personal AI agent platform for Windows. A Flutter desktop shell talks to a Node.js core that hosts many [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) agent sessions in-process. It has two spaces: the **Workbench**, which works with you on your own folders under per-action approval, and **Diejun** ("Lord Butterfly"), an agent that runs on its own inside a WSL2 sandbox that the app sets up for you. Beyond that it has a three-tier long-term memory, context compaction, sub-agents, long-running goals and schedules, skills and MCP that the agent can find, build, test and register itself, built-in Office/PDF/data tooling, a Git service, a per-request cost ledger, backups and rollback-safe updates. A five-lesson, follow-along tutorial in the real window gets people with no agent experience started. Bring your own model keys (DeepSeek, GLM, Kimi, MiniMax, OpenCode Go, or any OpenAI/Anthropic-compatible relay). **1.0 preview** — friends' beta in progress.
+> DreamFlutter is a local-first AI workspace for Windows. Its Flutter desktop app runs DeepSeek Harness and Cordis on a bundled Node.js runtime. The Workbench uses folders you select, while Diejun works in its own Windows AppContainer workspace. The 2.0 preview adds a research module with citations that open saved source passages, and an experiment module for comparing repeated measurements. Model-assisted tasks use the provider you configure in DreamFlutter.
 
 <p align="center">
   <img src="docs/design/assets/readme-workbench.jpg" width="49%" alt="工作台：在本机文件夹里整理周报">
   <img src="docs/design/assets/readme-butterfly.jpg" width="49%" alt="蝶君：按目标推进一件事">
 </p>
 
-## 下载安装
+## Windows 2.0.0-preview.3 本地交付
+
+此工作树随应用交付本地 DeepSeek Harness。每个产品模块默认接入 Agent 循环、运行时和记忆系统，各自决定界面和侧栏。打开左侧「模块管理」可安装科研资料整理和学习助手。在科研报告中追问、回查原文，或把选定的汇总交给学习助手。[预览版说明](docs/releases/v2.0.0-preview.3.md) · [导入资料和回查原文](docs/releases/v2.0.0-preview.1.md)
+
+## 已发布的 1.0 预览版
 
 **1.0 预览版**：到 [Releases](https://github.com/jun64349/DreamFlutter/releases) 下载 `DreamFlutter-Installer.exe`（约 260 MB）。
 

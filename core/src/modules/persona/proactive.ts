@@ -29,7 +29,7 @@ export class ProactiveChat {
 	private readonly chatAllowed: () => boolean;
 	private readonly clock: () => number;
 	private tail: Promise<unknown> = Promise.resolve();
-	private readonly shutdown = new AbortController();
+	private shutdown = new AbortController();
 
 	constructor(core: Core, chatAllowed: () => boolean, clock: () => number) {
 		this.core = core;
@@ -89,6 +89,10 @@ export class ProactiveChat {
 		await this.tail;
 	}
 
+	resumeProduct(): void {
+		if (this.shutdown.signal.aborted) this.shutdown = new AbortController();
+	}
+
 	onSlotEvent(slot: Slot, event: AgentSessionEvent): void {
 		if (event.type !== "message_end" || event.message.role !== "user" || !this.ordinary(slot)) return;
 		// Pi emits message_end just before appending the message to the session tree.
@@ -112,6 +116,7 @@ export class ProactiveChat {
 	}
 
 	private interruption(): string | undefined {
+		if (!this.core.builtinActive.butterfly) return "stopping";
 		if (!this.chatAllowed()) return "proactivity";
 		const settings = this.core.settings.get();
 		if (this.core.notifications.quiet(this.clock())) return "quiet_hours";

@@ -1,0 +1,42 @@
+{
+  "name": "@dreamflutter/dsh-pomodoro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "dreamflutter": {
+    "interfaces": {
+      "commands": [
+        "modules.action"
+      ],
+      "settings": [
+        "modules.settings"
+      ],
+      "tasks": [
+        "modules.review"
+      ],
+      "business": {
+        "version": 1,
+        "states": [
+          { "method": "modules.state", "field": "phase", "values": ["focus", "break"], "docs": "api/plugins.md#modulesstate" },
+          { "method": "modules.state", "field": "status", "values": ["idle", "running", "paused", "completed"], "docs": "api/plugins.md#modulesstate" }
+        ],
+        "actions": [
+          { "method": "modules.action", "selector": "action", "values": ["start", "pause", "resume", "reset"], "docs": "api/plugins.md#modulesaction" },
+          { "method": "modules.settings", "selector": null, "values": [], "docs": "api/plugins.md#modulessettings" },
+          { "method": "modules.review", "selector": null, "values": [], "docs": "api/plugins.md#modulesreview" }
+        ],
+        "records": [
+          { "method": "modules.state", "fields": ["durationMs", "remainingMs", "endsAt", "focusMinutes", "breakMinutes", "completedFocus"], "docs": "api/plugins.md#modulesstate" },
+          { "method": "modules.review", "fields": ["text"], "docs": "api/plugins.md#modulesreview" }
+        ],
+        "docs": ["api/plugins.md#modulesstate", "api/plugins.md#modulesreview"]
+      }
+    }
+  },
+  "engines": { "dsh": "0.2.2-rc.5" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.json" } },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.1.0"
+  }
+}

@@ -1,0 +1,1479 @@
+{
+  "version": 1,
+  "discovery": {
+    "version": 1,
+    "lifecyclePhases": [
+      "not-installed",
+      "disabled",
+      "active",
+      "unavailable"
+    ],
+    "turnStates": [
+      "running",
+      "completed",
+      "cancelled",
+      "failed"
+    ],
+    "modules": [
+      {
+        "id": "workbench",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "module",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "optional",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "sessions.list",
+                "field": "[].sessionType",
+                "values": [
+                  "ordinary",
+                  "side"
+                ],
+                "docs": "api/sessions.md#sessionslist"
+              },
+              {
+                "method": "sessions.list",
+                "field": "[].archived",
+                "values": [
+                  false,
+                  true
+                ],
+                "docs": "api/sessions.md#sessionslist"
+              },
+              {
+                "method": "slot.list",
+                "field": "[].running",
+                "values": [
+                  false,
+                  true
+                ],
+                "docs": "api/sessions.md#slotlist"
+              },
+              {
+                "method": "slot.list",
+                "field": "[].compacting",
+                "values": [
+                  false,
+                  true
+                ],
+                "docs": "api/sessions.md#slotlist"
+              },
+              {
+                "method": "slot.list",
+                "field": "[].agentMode",
+                "values": [
+                  null,
+                  "standard",
+                  "minimal"
+                ],
+                "docs": "api/sessions.md#slotopen"
+              },
+              {
+                "method": "tasks.list",
+                "field": "[].status",
+                "values": [
+                  "waiting",
+                  "running",
+                  "needs_input",
+                  "done",
+                  "no_change",
+                  "failed",
+                  "interrupted"
+                ],
+                "docs": "api/butterfly.md#taskslist"
+              },
+              {
+                "method": "runs.list",
+                "field": "[].status",
+                "values": [
+                  "running",
+                  "done",
+                  "failed",
+                  "aborted",
+                  "interrupted"
+                ],
+                "docs": "api/sessions.md#runslist"
+              }
+            ],
+            "actions": [
+              {
+                "method": "slot.open",
+                "selector": null,
+                "values": [],
+                "docs": "api/sessions.md#slotopen"
+              },
+              {
+                "method": "slot.send",
+                "selector": "record.type",
+                "values": [
+                  "prompt",
+                  "steer",
+                  "follow_up",
+                  "abort"
+                ],
+                "docs": "api/sessions.md#slotsend"
+              },
+              {
+                "method": "slot.close",
+                "selector": null,
+                "values": [],
+                "docs": "api/sessions.md#slotclose"
+              },
+              {
+                "method": "settings.update",
+                "selector": null,
+                "values": [],
+                "docs": "api/core.md#settingsupdate"
+              }
+            ],
+            "records": [
+              {
+                "method": "sessions.list",
+                "fields": [
+                  "[].path",
+                  "[].cwd",
+                  "[].sessionId",
+                  "[].parentSession",
+                  "[].title",
+                  "[].modifiedAt",
+                  "[].pinned"
+                ],
+                "docs": "api/sessions.md#sessionslist"
+              },
+              {
+                "method": "slot.open",
+                "fields": [
+                  "slotId",
+                  "sessionFile",
+                  "sessionId",
+                  "model",
+                  "sandbox",
+                  "incognito",
+                  "pendingDialogs",
+                  "readOnly"
+                ],
+                "docs": "api/sessions.md#slotopen"
+              },
+              {
+                "method": "slot.record",
+                "fields": [
+                  "slotId",
+                  "record.type",
+                  "record"
+                ],
+                "docs": "api/events.md#slotrecord"
+              },
+              {
+                "method": "tasks.list",
+                "fields": [
+                  "[].id",
+                  "[].sessionFile",
+                  "[].currentStep",
+                  "[].result",
+                  "[].error"
+                ],
+                "docs": "api/butterfly.md#taskslist"
+              },
+              {
+                "method": "runs.list",
+                "fields": [
+                  "[].id",
+                  "[].taskId",
+                  "[].sessionFile",
+                  "[].startedAt",
+                  "[].endedAt",
+                  "[].error"
+                ],
+                "docs": "api/sessions.md#runslist"
+              },
+              {
+                "method": "settings.get",
+                "fields": [
+                  "defaultModel",
+                  "agentMode",
+                  "approvalMode"
+                ],
+                "docs": "api/core.md#settingsget"
+              }
+            ],
+            "docs": [
+              "api/sessions.md#slotopen",
+              "api/events.md#slotrecord",
+              "api/butterfly.md#taskslist"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "sessions.list",
+              "slot.list"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "slot.open",
+              "slot.send",
+              "slot.close"
+            ]
+          },
+          "settings": {
+            "status": "available",
+            "methods": [
+              "settings.get",
+              "settings.update"
+            ]
+          },
+          "tasks": {
+            "status": "available",
+            "methods": [
+              "tasks.list",
+              "runs.list"
+            ]
+          },
+          "recovery": {
+            "status": "reserved",
+            "methods": []
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "slot.changed",
+              "slot.record",
+              "run.finished",
+              "tasks.changed",
+              "settings.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "workbench",
+            "sidebar": "module",
+            "settings": null
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [],
+            "imports": []
+          },
+          "links": {
+            "status": "reserved",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      },
+      {
+        "id": "butterfly",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "module",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "optional",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "butterfly.chat.tasks",
+                "field": "[].status",
+                "values": [
+                  "draft",
+                  "queued",
+                  "running",
+                  "reviewing",
+                  "waiting_dependency",
+                  "waiting_user",
+                  "paused",
+                  "blocked",
+                  "completed",
+                  "failed",
+                  "cancelled",
+                  "uncertain"
+                ],
+                "docs": "api/butterfly.md#butterflychattasks"
+              },
+              {
+                "method": "butterfly.chat.tasks",
+                "field": "[].delivery.state",
+                "values": [
+                  "planned",
+                  "running",
+                  "completed",
+                  "failed",
+                  "uncertain"
+                ],
+                "docs": "api/butterfly.md#butterflychattasks"
+              },
+              {
+                "method": "butterfly.tasks",
+                "field": "[].status",
+                "values": [
+                  "in_progress",
+                  "waiting",
+                  "completed",
+                  "failed"
+                ],
+                "docs": "api/butterfly.md#butterflytasks"
+              },
+              {
+                "method": "butterfly.tasks",
+                "field": "[].intent.state",
+                "values": [
+                  "waiting",
+                  "needs_input",
+                  "starting"
+                ],
+                "docs": "api/butterfly.md#butterflytasks"
+              },
+              {
+                "method": "butterfly.prepare",
+                "field": "state",
+                "values": [
+                  "waiting",
+                  "needs_input"
+                ],
+                "docs": "api/butterfly.md#butterflyprepare"
+              }
+            ],
+            "actions": [
+              {
+                "method": "slot.open",
+                "selector": null,
+                "values": [],
+                "docs": "api/sessions.md#slotopen"
+              },
+              {
+                "method": "slot.send",
+                "selector": "record.type",
+                "values": [
+                  "prompt",
+                  "steer",
+                  "follow_up",
+                  "abort"
+                ],
+                "docs": "api/sessions.md#slotsend"
+              },
+              {
+                "method": "goals.control",
+                "selector": "action",
+                "values": [
+                  "pause",
+                  "stop_run",
+                  "cancel",
+                  "resume",
+                  "emergency",
+                  "clear_emergency"
+                ],
+                "docs": "api/goals-schedules.md#goalscontrol"
+              },
+              {
+                "method": "butterfly.import",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflyimport"
+              },
+              {
+                "method": "butterfly.handOff",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflyhandoff"
+              },
+              {
+                "method": "butterfly.prepare",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflyprepare"
+              },
+              {
+                "method": "butterfly.start",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflystart"
+              },
+              {
+                "method": "butterfly.answer",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflyanswer"
+              },
+              {
+                "method": "butterfly.cancel",
+                "selector": null,
+                "values": [],
+                "docs": "api/butterfly.md#butterflycancel"
+              },
+              {
+                "method": "butterfly.resolveRecovery",
+                "selector": "outcome",
+                "values": [
+                  "completed",
+                  "not_executed"
+                ],
+                "docs": "api/butterfly.md#butterflyresolverecovery"
+              }
+            ],
+            "records": [
+              {
+                "method": "butterfly.info",
+                "fields": [
+                  "home",
+                  "distro",
+                  "inbox",
+                  "outbox",
+                  "workspaceDir"
+                ],
+                "docs": "api/butterfly.md#butterflyinfo"
+              },
+              {
+                "method": "butterfly.outbox",
+                "fields": [
+                  "[].name",
+                  "[].path",
+                  "[].size",
+                  "[].modifiedAt"
+                ],
+                "docs": "api/butterfly.md#butterflyoutbox"
+              },
+              {
+                "method": "butterfly.chat.tasks",
+                "fields": [
+                  "[].goalId",
+                  "[].title",
+                  "[].plan",
+                  "[].reason",
+                  "[].inputs",
+                  "[].deliverables",
+                  "[].delivery"
+                ],
+                "docs": "api/butterfly.md#butterflychattasks"
+              },
+              {
+                "method": "butterfly.chat.artifact",
+                "fields": [
+                  "name",
+                  "path",
+                  "size"
+                ],
+                "docs": "api/butterfly.md#butterflychatartifact"
+              },
+              {
+                "method": "butterfly.tasks",
+                "fields": [
+                  "[].id",
+                  "[].sessionFile",
+                  "[].progress",
+                  "[].delivery",
+                  "[].intent"
+                ],
+                "docs": "api/butterfly.md#butterflytasks"
+              },
+              {
+                "method": "butterfly.recovery",
+                "fields": [
+                  "items[].id",
+                  "items[].runId",
+                  "items[].taskId",
+                  "items[].sessionFile",
+                  "items[].tool",
+                  "items[].action",
+                  "items[].reason"
+                ],
+                "docs": "api/butterfly.md#butterflyrecovery"
+              }
+            ],
+            "docs": [
+              "api/butterfly.md#butterflychattasks",
+              "api/butterfly.md#停用与恢复",
+              "api/goals-schedules.md#goalscontrol"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "butterfly.info",
+              "butterfly.outbox"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "slot.open",
+              "slot.send",
+              "butterfly.import",
+              "butterfly.handOff",
+              "butterfly.prepare",
+              "butterfly.start",
+              "butterfly.answer",
+              "butterfly.cancel"
+            ]
+          },
+          "settings": {
+            "status": "reserved",
+            "methods": []
+          },
+          "tasks": {
+            "status": "available",
+            "methods": [
+              "butterfly.chat.tasks",
+              "butterfly.chat.artifact",
+              "goals.control",
+              "butterfly.tasks"
+            ]
+          },
+          "recovery": {
+            "status": "available",
+            "methods": [
+              "butterfly.recovery",
+              "butterfly.resolveRecovery"
+            ]
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "slot.changed",
+              "slot.record",
+              "butterfly.outbox",
+              "butterfly.delivery",
+              "butterfly.prepared",
+              "butterfly.recovery.changed",
+              "tasks.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "butterfly",
+            "sidebar": "module",
+            "settings": null
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [],
+            "imports": []
+          },
+          "links": {
+            "status": "reserved",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      },
+      {
+        "id": "pomodoro",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "module",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "optional",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "modules.state",
+                "field": "phase",
+                "values": [
+                  "focus",
+                  "break"
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              },
+              {
+                "method": "modules.state",
+                "field": "status",
+                "values": [
+                  "idle",
+                  "running",
+                  "paused",
+                  "completed"
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              }
+            ],
+            "actions": [
+              {
+                "method": "modules.action",
+                "selector": "action",
+                "values": [
+                  "start",
+                  "pause",
+                  "resume",
+                  "reset"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              },
+              {
+                "method": "modules.settings",
+                "selector": null,
+                "values": [],
+                "docs": "api/plugins.md#modulessettings"
+              },
+              {
+                "method": "modules.review",
+                "selector": null,
+                "values": [],
+                "docs": "api/plugins.md#modulesreview"
+              }
+            ],
+            "records": [
+              {
+                "method": "modules.state",
+                "fields": [
+                  "durationMs",
+                  "remainingMs",
+                  "endsAt",
+                  "focusMinutes",
+                  "breakMinutes",
+                  "completedFocus"
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              },
+              {
+                "method": "modules.review",
+                "fields": [
+                  "text"
+                ],
+                "docs": "api/plugins.md#modulesreview"
+              }
+            ],
+            "docs": [
+              "api/plugins.md#modulesstate",
+              "api/plugins.md#modulesreview"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "modules.state"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "modules.action"
+            ]
+          },
+          "settings": {
+            "status": "available",
+            "methods": [
+              "modules.settings"
+            ]
+          },
+          "tasks": {
+            "status": "available",
+            "methods": [
+              "modules.review"
+            ]
+          },
+          "recovery": {
+            "status": "reserved",
+            "methods": []
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "modules.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "pomodoro",
+            "sidebar": "module",
+            "settings": "pomodoro"
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [],
+            "imports": []
+          },
+          "links": {
+            "status": "reserved",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      },
+      {
+        "id": "learning-assistant",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "learning-record",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "required",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "modules.state",
+                "field": "difficulty",
+                "values": [
+                  "basic",
+                  "standard",
+                  "advanced"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              },
+              {
+                "method": "modules.state",
+                "field": "records[].status",
+                "values": [
+                  "material",
+                  "questions",
+                  "answered",
+                  "reviewed"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              },
+              {
+                "method": "modules.state",
+                "field": "activeRequest.action",
+                "values": [
+                  "explain",
+                  "feedback"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              }
+            ],
+            "actions": [
+              {
+                "method": "modules.action",
+                "selector": "action",
+                "values": [
+                  "add",
+                  "get",
+                  "cancel"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              },
+              {
+                "method": "modules.learn",
+                "selector": "action",
+                "values": [
+                  "explain",
+                  "feedback"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              },
+              {
+                "method": "modules.settings",
+                "selector": "difficulty",
+                "values": [
+                  "basic",
+                  "standard",
+                  "advanced"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              }
+            ],
+            "records": [
+              {
+                "method": "modules.state",
+                "fields": [
+                  "difficulty",
+                  "records[].id",
+                  "records[].title",
+                  "records[].createdAt",
+                  "records[].updatedAt",
+                  "activeRequest",
+                  "activeRequest.recordId"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              },
+              {
+                "method": "modules.action",
+                "fields": [
+                  "record.id",
+                  "record.title",
+                  "record.content",
+                  "record.explanation",
+                  "record.questions",
+                  "record.answers",
+                  "record.feedback",
+                  "record.status",
+                  "cancelled"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              },
+              {
+                "method": "modules.learn",
+                "fields": [
+                  "record.id",
+                  "record.status",
+                  "record.explanation",
+                  "record.questions",
+                  "record.answers",
+                  "record.feedback"
+                ],
+                "docs": "api/plugins.md#moduleslearn"
+              }
+            ],
+            "docs": [
+              "api/plugins.md#moduleslearn",
+              "api/module-interfaces.md#moduleslinksapply"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "modules.state"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "modules.action"
+            ]
+          },
+          "settings": {
+            "status": "available",
+            "methods": [
+              "modules.settings"
+            ]
+          },
+          "tasks": {
+            "status": "available",
+            "methods": [
+              "modules.learn"
+            ]
+          },
+          "recovery": {
+            "status": "reserved",
+            "methods": []
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "modules.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "learning-assistant",
+            "sidebar": "module",
+            "settings": "learning-assistant"
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [],
+            "imports": [
+              "dreamflutter.study-material@1"
+            ]
+          },
+          "links": {
+            "status": "available",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      },
+      {
+        "id": "research-dossier",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "research-report",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "optional",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "modules.state",
+                "field": "running",
+                "values": [
+                  false,
+                  true
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              },
+              {
+                "method": "modules.state",
+                "field": "reports[].mode",
+                "values": [
+                  "local",
+                  "model"
+                ],
+                "docs": "api/plugins.md#modulesresearch"
+              }
+            ],
+            "actions": [
+              {
+                "method": "modules.action",
+                "selector": "action",
+                "values": [
+                  "import",
+                  "source",
+                  "removeSource",
+                  "deleteReport",
+                  "cancel"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              },
+              {
+                "method": "modules.extractResearchFile",
+                "selector": null,
+                "values": [],
+                "docs": "api/plugins.md#modulesextractresearchfile"
+              },
+              {
+                "method": "modules.research",
+                "selector": null,
+                "values": [],
+                "docs": "api/plugins.md#modulesresearch"
+              }
+            ],
+            "records": [
+              {
+                "method": "modules.state",
+                "fields": [
+                  "sources[].id",
+                  "sources[].name",
+                  "sources[].characterCount",
+                  "sources[].lineCount",
+                  "sources[].sha256",
+                  "sources[].addedAt",
+                  "reports[].id",
+                  "reports[].question",
+                  "reports[].createdAt",
+                  "reports[].sourceIds",
+                  "reports[].sources",
+                  "reports[].findings",
+                  "reports[].limitations"
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              },
+              {
+                "method": "modules.action",
+                "fields": [
+                  "id",
+                  "name",
+                  "text",
+                  "sha256"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              },
+              {
+                "method": "modules.extractResearchFile",
+                "fields": [
+                  "text"
+                ],
+                "docs": "api/plugins.md#modulesextractresearchfile"
+              },
+              {
+                "method": "modules.research",
+                "fields": [
+                  "reports[].id",
+                  "reports[].findings[].citations[].sourceId",
+                  "reports[].findings[].citations[].sourceName",
+                  "reports[].findings[].citations[].sha256",
+                  "reports[].findings[].citations[].startLine",
+                  "reports[].findings[].citations[].endLine",
+                  "reports[].findings[].citations[].startOffset",
+                  "reports[].findings[].citations[].endOffset",
+                  "reports[].findings[].citations[].quote"
+                ],
+                "docs": "api/plugins.md#modulesresearch"
+              }
+            ],
+            "docs": [
+              "api/plugins.md#modulesresearch",
+              "api/module-interfaces.md#moduleslinkspreview"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "modules.state"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "modules.action",
+              "modules.extractResearchFile"
+            ]
+          },
+          "settings": {
+            "status": "reserved",
+            "methods": []
+          },
+          "tasks": {
+            "status": "available",
+            "methods": [
+              "modules.research"
+            ]
+          },
+          "recovery": {
+            "status": "reserved",
+            "methods": []
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "modules.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "research-dossier",
+            "sidebar": "module",
+            "settings": null
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [
+              "dreamflutter.study-material@1"
+            ],
+            "imports": []
+          },
+          "links": {
+            "status": "available",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      },
+      {
+        "id": "experiment-compare",
+        "version": "1.0.0",
+        "contractVersion": 1,
+        "lifecycle": {
+          "phase": "active",
+          "installed": true,
+          "enabled": true,
+          "active": true,
+          "restartRequired": false
+        },
+        "foundation": {
+          "agentLoop": {
+            "version": 1,
+            "status": "available",
+            "resource": "module",
+            "methods": [
+              "modules.conversation.open",
+              "modules.conversation.send",
+              "modules.conversation.cancel"
+            ],
+            "event": "module.conversation"
+          },
+          "runtime": {
+            "version": 1,
+            "status": "available",
+            "selection": {
+              "id": "dreamflutter.dsh",
+              "version": "1.0.0"
+            },
+            "configuredBy": "distribution"
+          },
+          "memory": {
+            "version": 1,
+            "status": "available",
+            "dependency": "optional",
+            "methods": [
+              "modules.conversation.memory.snapshot",
+              "modules.conversation.memory.list",
+              "modules.conversation.memory.remember"
+            ],
+            "snapshot": "on-turn",
+            "scopes": [
+              "explicit-personal",
+              "module",
+              "resource"
+            ]
+          }
+        },
+        "interfaces": {
+          "business": {
+            "version": 1,
+            "states": [
+              {
+                "method": "modules.state",
+                "field": "records[].outcome",
+                "values": [
+                  "same",
+                  "improved",
+                  "regressed"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              }
+            ],
+            "actions": [
+              {
+                "method": "modules.action",
+                "selector": "action",
+                "values": [
+                  "compare",
+                  "remove"
+                ],
+                "docs": "api/plugins.md#modulesaction"
+              }
+            ],
+            "records": [
+              {
+                "method": "modules.state",
+                "fields": [
+                  "presets[].id",
+                  "presets[].label",
+                  "presets[].unit",
+                  "presets[].lowerIsBetter",
+                  "records[].id",
+                  "records[].title",
+                  "records[].createdAt",
+                  "records[].metric",
+                  "records[].baseline",
+                  "records[].candidate",
+                  "records[].before",
+                  "records[].after",
+                  "records[].difference",
+                  "records[].percent",
+                  "records[].outcome"
+                ],
+                "docs": "api/plugins.md#modulesstate"
+              }
+            ],
+            "docs": [
+              "api/plugins.md#modulesaction",
+              "api/plugins.md#pluginssync"
+            ],
+            "status": "available"
+          },
+          "state": {
+            "status": "available",
+            "methods": [
+              "modules.state"
+            ]
+          },
+          "commands": {
+            "status": "available",
+            "methods": [
+              "modules.action"
+            ]
+          },
+          "settings": {
+            "status": "reserved",
+            "methods": []
+          },
+          "tasks": {
+            "status": "reserved",
+            "methods": []
+          },
+          "recovery": {
+            "status": "reserved",
+            "methods": []
+          },
+          "events": {
+            "host": [
+              "plugins.changed"
+            ],
+            "status": "available",
+            "names": [
+              "module.conversation",
+              "modules.changed"
+            ]
+          },
+          "navigation": {
+            "status": "available",
+            "view": "experiment-compare",
+            "sidebar": "module",
+            "settings": null
+          },
+          "data": {
+            "version": 1,
+            "visibility": "module",
+            "exports": [],
+            "imports": []
+          },
+          "links": {
+            "status": "reserved",
+            "methods": [
+              "modules.links.preview",
+              "modules.links.apply"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "preview": {
+    "params": {
+      "sourceId": "research-dossier",
+      "targetId": "learning-assistant",
+      "resourceId": "98968461-b858-49c8-9c37-2c949ac6859f",
+      "schema": "dreamflutter.study-material@1"
+    },
+    "result": {
+      "version": 1,
+      "sourceId": "research-dossier",
+      "targetId": "learning-assistant",
+      "resourceId": "98968461-b858-49c8-9c37-2c949ac6859f",
+      "schema": "dreamflutter.study-material@1",
+      "ticket": "b3d8f528-debd-458d-868f-5e655089c8d2",
+      "expires": 1795337145382,
+      "data": {
+        "text": "两组的高温压力相差多少？\n\n「高温」的跨资料对照\n《甲组.txt》记载「高温时压力测得 16 MPa。」；《乙组.txt》记载「高温时压力测得 22 MPa。」。\n出处：甲组.txt · 第 1–1 行；乙组.txt · 第 1–1 行\n\n本地整理按词项检索和对照原文，语义是否一致、证据是否充分需要结合上下文判断。\n\n来源报告：98968461-b858-49c8-9c37-2c949ac6859f",
+        "title": "两组的高温压力相差多少？"
+      }
+    }
+  },
+  "receipt": {
+    "version": 1,
+    "moduleId": "learning-assistant",
+    "resourceId": "9c782179-c7bc-4e64-9cee-d0212c75b8d7",
+    "schema": "dreamflutter.study-material@1"
+  }
+}

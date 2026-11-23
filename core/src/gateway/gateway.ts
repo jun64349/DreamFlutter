@@ -926,6 +926,7 @@ export class Gateway implements CoreModule {
 		try {
 			key = channel?.source === "df" ? await this.pickKey(channel, sessionId) : undefined;
 			if (this.stopped) { out.end(); return; }
+			options?.signal?.throwIfAborted();
 			let request = options;
 			if (key) {
 				// Pi built its auth header from the placeholder key (authHeader channels): put the real one in.
@@ -959,7 +960,10 @@ export class Gateway implements CoreModule {
 				out.push(event);
 			}
 		} catch (error) {
-			fail(errorMessage(model, error instanceof Error ? error.message : String(error)), "error");
+			if (options?.signal?.aborted) {
+				const cancelled = { ...errorMessage(model, "请求已取消"), stopReason: "aborted" as const };
+				out.push({ type: "error", reason: "aborted", error: cancelled });
+			} else fail(errorMessage(model, error instanceof Error ? error.message : String(error)), "error");
 		}
 		out.end();
 	}

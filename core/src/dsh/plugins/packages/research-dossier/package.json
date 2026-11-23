@@ -1,0 +1,48 @@
+{
+  "name": "@dreamflutter/dsh-research-dossier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "dreamflutter": {
+    "interfaces": {
+      "resource": "research-report",
+      "commands": [
+        "modules.action",
+        "modules.extractResearchFile"
+      ],
+      "tasks": [
+        "modules.research"
+      ],
+      "exports": [
+        "dreamflutter.study-material@1"
+      ],
+      "business": {
+        "version": 1,
+        "states": [
+          { "method": "modules.state", "field": "running", "values": [false, true], "docs": "api/plugins.md#modulesstate" },
+          { "method": "modules.state", "field": "reports[].mode", "values": ["local", "model"], "docs": "api/plugins.md#modulesresearch" }
+        ],
+        "actions": [
+          { "method": "modules.action", "selector": "action", "values": ["import", "source", "removeSource", "deleteReport", "cancel"], "docs": "api/plugins.md#modulesaction" },
+          { "method": "modules.extractResearchFile", "selector": null, "values": [], "docs": "api/plugins.md#modulesextractresearchfile" },
+          { "method": "modules.research", "selector": null, "values": [], "docs": "api/plugins.md#modulesresearch" }
+        ],
+        "records": [
+          { "method": "modules.state", "fields": ["sources[].id", "sources[].name", "sources[].characterCount", "sources[].lineCount", "sources[].sha256", "sources[].addedAt", "reports[].id", "reports[].question", "reports[].createdAt", "reports[].sourceIds", "reports[].sources", "reports[].findings", "reports[].limitations"], "docs": "api/plugins.md#modulesstate" },
+          { "method": "modules.action", "fields": ["id", "name", "text", "sha256"], "docs": "api/plugins.md#modulesaction" },
+          { "method": "modules.extractResearchFile", "fields": ["text"], "docs": "api/plugins.md#modulesextractresearchfile" },
+          { "method": "modules.research", "fields": ["reports[].id", "reports[].findings[].citations[].sourceId", "reports[].findings[].citations[].sourceName", "reports[].findings[].citations[].sha256", "reports[].findings[].citations[].startLine", "reports[].findings[].citations[].endLine", "reports[].findings[].citations[].startOffset", "reports[].findings[].citations[].endOffset", "reports[].findings[].citations[].quote"], "docs": "api/plugins.md#modulesresearch" }
+        ],
+        "docs": ["api/plugins.md#modulesresearch", "api/module-interfaces.md#moduleslinkspreview"]
+      }
+    }
+  },
+  "engines": { "dsh": "0.2.2-rc.5" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.json" } },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-token-meter": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5"
+  }
+}

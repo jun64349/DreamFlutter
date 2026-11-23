@@ -11,6 +11,7 @@ import type { Db } from "../db.ts";
 import { json, now, parseJson } from "../db.ts";
 import { TokenCalibration } from "../memory/calibrate.ts";
 import { resultText, sentences } from "../memory/lifecycle.ts";
+import { bindModuleMemory, type ModuleMemory } from "../memory/module-memory.ts";
 import { boundarySignal, NEW_TASK_CONFIDENCE, saysNewTask, type TaskView, TaskViews } from "../memory/tasks.ts";
 import { scanMemoryText } from "../memory/safety.ts";
 import { activateMigratedReview, migrateV02, migrationDone, splitBlock } from "../memory/migrate.ts";
@@ -119,6 +120,7 @@ export function declareMemoryBackup(core: Core): void {
 			"memory_message_preparations",
 			"memory_deferred_extractions",
 			"memory_purge_log",
+			"module_memory_items",
 		],
 		paths: {
 			memories: { cwd: "path", source_session: "path" },
@@ -234,6 +236,17 @@ export class MemoryModule implements CoreModule {
 
 	private get enabled(): boolean {
 		return this.core.settings.get().memoryEnabled;
+	}
+
+	/** Called by the module host with a directory identity and its current activation check. */
+	bindModule(moduleId: string, isActive: () => boolean): ModuleMemory {
+		return bindModuleMemory({
+			db: this.db,
+			store: this.store,
+			moduleId,
+			available: () => this.core.cordis.get("dfMemory") === this && this.enabled && isActive(),
+			budget: () => this.core.settings.get().memoryBudgetTokens,
+		});
 	}
 
 	/** The scopes a session in [cwd] reads and writes. */
@@ -1018,7 +1031,8 @@ export class MemoryModule implements CoreModule {
 
 	/** The scope of a new item the user adds from the window. */
 	private userTarget(p: Params): { scope: ItemScope; workspaceId: string | null; groupId: string | null } {
-		const scope = (ITEM_SCOPES.find((s) => s === p.scope) ?? "global") as ItemScope;
+		const scope = p.scope === undefined ? "global" : ITEM_SCOPES.find((s) => s === p.scope);
+		if (!scope) throw new RpcError("bad_request", "未知的记忆范围");
 		if (scope === "workspace") {
 			const workspaceId = str(p.workspaceId) ?? (str(p.cwd) ? this.workspaces.ensure(str(p.cwd)!).id : undefined);
 			if (!workspaceId) throw new RpcError("bad_request", "工作区记忆要指明工作区");
@@ -1075,11 +1089,13 @@ export class MemoryModule implements CoreModule {
 		// The v0.5 methods (docs/api: the memory log is 「默认自动生效」's safety net, §4).
 		core.register("memory.items", (p) => {
 			const set = str(p.cwd) ? this.scopesFor(str(p.cwd)!) : undefined;
+			const scope = ITEM_SCOPES.find((s) => s === p.scope);
+			if (p.scope !== undefined && !scope) throw new RpcError("bad_request", "未知的记忆范围");
 			return store
 				.list({
 					statuses: many(p.status, ITEM_STATUSES),
 					set,
-					scope: ITEM_SCOPES.find((s) => s === p.scope),
+					scope,
 					workspaceId: str(p.workspaceId),
 					level: level(p.level),
 					pinned: typeof p.pinned === "boolean" ? p.pinned : undefined,
@@ -1249,6 +1265,7 @@ export class MemoryModule implements CoreModule {
 			exportedAt: now(),
 		}));
 		core.register("memory.clear", (p) => {
+			if (p.scope !== undefined && !["all", "global", "workspace"].includes(String(p.scope))) throw new RpcError("bad_request", "未知的记忆范围");
 			let items = store.list();
 			if (p.scope === "workspace") {
 				const ws = this.workspaces.byPath(normalizeCwd(requireStr(p.cwd, "cwd")));

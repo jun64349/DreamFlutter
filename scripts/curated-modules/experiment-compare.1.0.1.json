@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "presets": [
+    {
+      "id": "latency",
+      "label": "响应耗时",
+      "unit": "毫秒",
+      "lowerIsBetter": true
+    },
+    {
+      "id": "throughput",
+      "label": "处理速度",
+      "unit": "项/秒",
+      "lowerIsBetter": false
+    },
+    {
+      "id": "memory",
+      "label": "内存占用",
+      "unit": "MB",
+      "lowerIsBetter": true
+    },
+    {
+      "id": "recovery",
+      "label": "恢复耗时",
+      "unit": "分钟",
+      "lowerIsBetter": true
+    }
+  ]
+}

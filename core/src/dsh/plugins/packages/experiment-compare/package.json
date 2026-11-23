@@ -1,0 +1,38 @@
+{
+  "name": "@dreamflutter/dsh-experiment-compare",
+  "version": "1.0.0",
+  "private": true,
+  "dreamflutter": {
+    "interfaces": {
+      "commands": ["modules.action"],
+      "business": {
+        "version": 1,
+        "states": [
+          { "method": "modules.state", "field": "records[].outcome", "values": ["same", "improved", "regressed"], "docs": "api/plugins.md#modulesaction" }
+        ],
+        "actions": [
+          { "method": "modules.action", "selector": "action", "values": ["compare", "remove"], "docs": "api/plugins.md#modulesaction" }
+        ],
+        "records": [
+          { "method": "modules.state", "fields": ["presets[].id", "presets[].label", "presets[].unit", "presets[].lowerIsBetter", "records[].id", "records[].title", "records[].createdAt", "records[].metric", "records[].baseline", "records[].candidate", "records[].before", "records[].after", "records[].difference", "records[].percent", "records[].outcome"], "docs": "api/plugins.md#modulesstate" }
+        ],
+        "docs": ["api/plugins.md#modulesaction", "api/plugins.md#pluginssync"]
+      }
+    }
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.json"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.1.0"
+  }
+}

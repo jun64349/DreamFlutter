@@ -75,12 +75,15 @@ export class Llm {
 	/** Sends one user message and returns the text answer. */
 	async complete(
 		prompt: string | ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[],
-		options: { system?: string; model?: Model<never>; purpose?: ModelPurpose; sessionModel?: string | null; maxTokens?: number; timeoutMs?: number; runtime?: ModelRuntime; context?: LedgerContext } = {},
+		options: { system?: string; model?: Model<never>; purpose?: ModelPurpose; sessionModel?: string | null; maxTokens?: number; timeoutMs?: number; runtime?: ModelRuntime; context?: LedgerContext; signal?: AbortSignal } = {},
 	): Promise<string> {
-		const runtime = options.runtime ?? (await this.runtime());
+		options.signal?.throwIfAborted();
+		const runtime = options.runtime ?? (await this.runtime(options.signal));
 		const model = options.model ? this.core.resolveModel(options.model) as Model<never> : (await this.modelFor(options.purpose ?? "title", runtime, options.sessionModel));
+		options.signal?.throwIfAborted();
 		if (!model) throw new Error("没有可用的模型");
-		const signal = AbortSignal.timeout(options.timeoutMs ?? 60_000);
+		const deadline = AbortSignal.timeout(options.timeoutMs ?? 60_000);
+		const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
 		this.core.ledger?.install(runtime, () => ({ purpose: "auxiliary" }));
 		const ledger: LedgerContext = { purpose: "auxiliary", workspace: null, sessionId: null, runId: null, slotId: null, ...options.context };
 		const ask = () => withLedgerContext(ledger, () => completeModel(this.core, runtime, model,
@@ -94,6 +97,7 @@ export class Llm {
 		for (let attempt = 1; attempt < 3 && !this.core.dshBackend && switchable(message) && (model as { api?: string }).api === "pi-virtual" && !signal.aborted; attempt++) {
 			message = await ask();
 		}
+		options.signal?.throwIfAborted();
 		if (message.stopReason === "error" || message.stopReason === "aborted") {
 			throw new Error(message.errorMessage ?? "模型调用失败");
 		}

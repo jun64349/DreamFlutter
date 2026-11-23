@@ -11,6 +11,8 @@ import { McpModule } from "./modules/mcp.ts";
 import { declareMemoryBackup, MemoryModule } from "./modules/memory.ts";
 import { readSystemPlugins } from "./dsh/system-plugins.ts";
 import { PluginManager } from "./dsh/plugins/manager.ts";
+import { CuratedDistribution } from "./dsh/plugins/curated-distribution.ts";
+import { builtinCatalog } from "./dsh/plugins/catalog.ts";
 import { ContextModule } from "./modules/context.ts";
 import { Providers } from "./modules/providers.ts";
 import { SessionIndex } from "./modules/session-index.ts";
@@ -35,6 +37,7 @@ import { VoiceModule } from "./modules/voice/index.ts";
 import { registerUninstall } from "./uninstall/index.ts";
 import { join } from "node:path";
 import { DshBackend } from "./dsh/backend.ts";
+import { ModuleConversations } from "./dsh/capabilities/conversation/index.ts";
 
 /** Builds the core with every feature module wired in. */
 export function buildCore(options: CoreOptions): Core {
@@ -60,13 +63,38 @@ export function buildCore(options: CoreOptions): Core {
 		memory.seedPlatformDefaults = options.platformMemory === true;
 		core.use(memory, "dfMemory", ["dfGateway"]);
 	}
-	core.use(new PluginManager(core, plugins), "dfPluginManager", ["dfDsh", "dfLedger"]);
+	const conversations = new ModuleConversations(core, llm);
+	core.use(conversations, "dfModuleConversations", ["dfDsh"]);
+	const pluginManager = new PluginManager(core, plugins, llm, new CuratedDistribution(options.updates), conversations);
+	core.use(pluginManager, "dfPluginManager", ["dfModuleConversations", "dfLedger"]);
 	core.use(new ContextModule(core, llm), "dfContext", ["dfGateway"]);
 	core.use(new SkillsModule(core, llm), "dfSkills", ["dfGateway"]);
 	const tasks = new TasksModule(core);
 	core.use(tasks, "dfTasks");
-	core.use(new SchedulerModule(core, tasks), "dfScheduler", ["dfTasks"]);
-	core.use(new ButterflyModule(core, tasks, llm), "dfButterfly", ["dfTasks", "dfGateway"]);
+	const scheduler = new SchedulerModule(core, tasks);
+	core.use(scheduler, "dfScheduler", ["dfTasks"]);
+	const builtins = options.builtinModules ?? builtinCatalog.map(bundle => bundle.id);
+	const butterfly = builtins.includes("butterfly") ? new ButterflyModule(core, tasks, llm) : undefined;
+	if (butterfly) core.use(butterfly, "dfButterfly", ["dfTasks", "dfGateway"]);
+	pluginManager.registerBuiltins(builtins, async (id, enabled) => {
+		core.builtinActive[id] = enabled;
+		if (id === "butterfly") {
+			if (enabled) butterfly?.resumeProduct();
+			else await butterfly?.suspendProduct();
+		} else if (!enabled) {
+			const slots = core.sessionSlots().filter(slot => !slot.sandboxed && (!slot.unattended || scheduler.ownsWorkbenchSlot(slot.slotId)));
+			const jobs = core.db.all<{ id: string; slot_id: string }>("SELECT id,slot_id FROM jobs WHERE status='running'");
+			await Promise.all([
+				...jobs.filter(job => slots.some(slot => slot.slotId === job.slot_id)).map(job => core.call("jobs.stop", { id: job.id })),
+				...slots.map(async slot => {
+					if (!slot.started) { await core.closeSlot(slot.slotId); return; }
+					slot.clearActiveQueue();
+					slot.ui.cancelAll();
+					await slot.abortActive();
+				}),
+			]);
+		}
+	});
 	core.use(new VisionModule(core, llm), "dfVision", ["dfGateway"]);
 	core.use(new DocumentsModule(core), "dfDocuments");
 	core.use(new CardsModule(core), "dfCards");

@@ -9,6 +9,11 @@
 | [NEW-AGENT-START.md](NEW-AGENT-START.md) | 接手须知：用户、规矩、方向、环境，顶部有可复制的开工提示 |
 | [HANDOFF.md](HANDOFF.md) | 开发交接：当前状态、到 1.0 的路线以来每一步做了什么、下一窗口从哪开始 |
 | [Windows V1.1.0 交付记录](releases/v1.1.0.md) | 本地 DSH、插件、蝶君工作区、Windows 安装包和验收结果 |
+| [Windows V1.4.0 交付记录](releases/v1.4.0.md) | 番茄钟、官方插件兼容、学习助手、Windows 运行包和验证范围 |
+| [Windows 2.0.0-preview.1](releases/v2.0.0-preview.1.md) | 科研资料整理、出处回查、模块同步和实验对照的使用说明 |
+| [Windows 2.0.0-preview.2](releases/v2.0.0-preview.2.md) | 模块切换、各模块侧栏与全局入口 |
+| [Windows 2.0.0-preview.3](releases/v2.0.0-preview.3.md) | 报告追问、学习资料联动、默认能力、工作台与蝶君启停 |
+| [产品模块接口与联动](api/module-interfaces.md) | 给开发 Agent 的接口分类、数据归属、能力发现、预留标注、报文与联调步骤 |
 | [roadmap.md](roadmap.md) | 路线图：页首★节是到 1.0 的最后路线（必须照做），后面是各版本范围和 1.0 之后的方向 |
 | [dev-guide.md](dev-guide.md) | 开发规范：怎么测、怎么打包、怎么交付 |
 | [../AGENTS.md](../AGENTS.md) | 给 Agent 的项目规矩（定型体验不能动、推送要授权等） |
@@ -18,6 +23,7 @@
 | 文件 | 内容 |
 |---|---|
 | [architecture.md](architecture/architecture.md) | Windows V1.1 的 Flutter、Node、DSH 和早期版本架构 |
+| [模块与 Agent 能力的接口约定](architecture/module-capabilities.md) | 基础模块、可替换的 agent loop、共享与模块记忆、前后端兼容与验收 |
 | [v1.1-system-plugins.md](architecture/v1.1-system-plugins.md) | V1.1.0 的 DSH 后台迁移、内置系统插件与蝶君原生工作空间验收 |
 | [agent-modes.md](architecture/agent-modes.md) | Agent 模式（标准、极简、计划） |
 | [memory-design.md](architecture/memory-design.md) | 记忆系统 |
@@ -33,6 +39,7 @@
 
 ## 4. 界面设计 `design/`
 
+- [DSH 插件接入梦蝶 Flutter 窗口](design/plugin-frontend-adaptation.md)，供开发者选取和组合插件、适配模块界面、整体验收并随版本上架，附开发 Agent 任务单。
 - [design/README.md](design/README.md)：设计资料索引。
 - 当前以 [v1-redesign-spec.md](design/v1-redesign-spec.md) 和原型 [prototype/v1-redesign.html](design/prototype/v1-redesign.html) 为准；概念、流程、用词看 [interaction-design.md](design/interaction-design.md)、[glossary.md](design/glossary.md)。
 - 不能动的已定型核心交互逻辑（仅守逻辑，视觉以 1.0 重做版为准）：[settled-behaviors.md](design/settled-behaviors.md)。

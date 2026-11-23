@@ -461,6 +461,12 @@ export class SchedulerModule implements CoreModule {
 	private ticking: Promise<void> | undefined;
 	/** Slot → schedule run executing in it. */
 	private readonly active = new Map<string, string>();
+
+	ownsWorkbenchSlot(slotId: string): boolean {
+		const id = this.active.get(slotId);
+		const run = id ? this.getRun(id) : undefined;
+		return !!run && this.get(run.scheduleId)?.owner === "workbench";
+	}
 	/** Tools the policy refused during each active run (run id → tool names). */
 	private readonly denied = new Map<string, Set<string>>();
 	/** Schedules whose run is being started (before its session is open). */
@@ -615,6 +621,7 @@ export class SchedulerModule implements CoreModule {
 		if (sessionFile) this.core.assertTaskSession(sessionFile);
 		const owner = input.owner ?? (existing && existing.cwd === cwd && existing.sessionFile === sessionFile
 			? existing.owner : scheduleOwner(this.core.paths.butterflyDir, cwd, sessionFile));
+		if (owner === "butterfly" && !this.core.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 		const status = input.status ?? (existing?.status === "finished" && input.trigger ? "active" : existing?.status) ?? "active";
 		const nextRunAt = status === "active" ? nextOccurrence(trigger, at - 1) : null;
 		if (input.status === "active" && nextRunAt === null && trigger.type === "once") throw new RpcError("bad_request", "执行时间已经过了，请先修改时间");
@@ -677,6 +684,7 @@ export class SchedulerModule implements CoreModule {
 		const schedule = this.get(id);
 		this.checkVersion(schedule, expectedVersion);
 		if (!schedule) throw new RpcError("not_found", "这个定时任务不存在");
+		if (status === "active" && schedule.owner === "butterfly" && !this.core.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 		const at = this.clock();
 		const next = status === "active" ? nextOccurrence(schedule.trigger, at - 1) : null;
 		if (status === "active" && next === null && schedule.trigger.type === "once") throw new RpcError("bad_request", "执行时间已经过了，请先修改时间");
@@ -916,9 +924,12 @@ export class SchedulerModule implements CoreModule {
 		const starts: ScheduleRun[] = [];
 		const advanced: Schedule[] = [];
 		for (const row of this.db.all<RunRow>("SELECT * FROM schedule_runs WHERE status = 'waiting' AND retry_at IS NOT NULL AND retry_at <= ?", at)) {
+			const schedule = this.get(row.schedule_id);
+			if (schedule && !this.core.builtinActive[schedule.owner]) continue;
 			if (!this.busy(row.schedule_id)) starts.push(toRun(row));
 		}
 		for (const schedule of this.list({ status: ["active"] })) {
+			if (!this.core.builtinActive[schedule.owner]) continue;
 			if (schedule.nextRunAt === null || schedule.nextRunAt > at) continue;
 			const { count, latest } = dueTimes(schedule.trigger, schedule.nextRunAt, at);
 			const missed = at - schedule.nextRunAt > MISSED_GRACE_MS;
@@ -949,6 +960,7 @@ export class SchedulerModule implements CoreModule {
 	async runNow(id: string): Promise<ScheduleRun> {
 		const schedule = this.get(id);
 		if (!schedule) throw new RpcError("not_found", "这个定时任务不存在");
+		if (!this.core.builtinActive[schedule.owner]) throw new RpcError("unavailable", schedule.owner === "butterfly" ? "蝶君已停用。" : "工作台已停用。");
 		if (schedule.status === "pending_approval") throw new RpcError("bad_request", "这个定时任务还没有被批准");
 		if (this.busy(id)) throw new RpcError("conflict", "上一次运行还没结束");
 		if (this.core.maintenance) throw new RpcError("busy", `${this.core.maintenance}，请稍后再运行`);
@@ -984,6 +996,10 @@ export class SchedulerModule implements CoreModule {
 		const schedule = this.stillWanted(run);
 		if (!schedule) {
 			this.updateRun(run.id, { status: "skipped", ended_at: this.clock(), note: "计划已修改、暂停或删除，这次触发作废" });
+			return;
+		}
+		if (!this.core.builtinActive[schedule.owner]) {
+			this.updateRun(run.id, { status: "waiting", retry_at: this.clock() + 1000 });
 			return;
 		}
 		if (this.busy(schedule.id, run.id)) {
@@ -1022,7 +1038,19 @@ export class SchedulerModule implements CoreModule {
 		}
 	}
 
-	private async launch(run: ScheduleRun, schedule: Schedule): Promise<void> {
+	async resumeButterflyTask(taskId: string, sessionFile: string, prepare: (slot: Slot) => void): Promise<boolean | undefined> {
+		const row = this.db.get<RunRow>("SELECT * FROM schedule_runs WHERE task_id=?", taskId);
+		if (!row) return undefined;
+		if (row.status !== "interrupted") return row.status === "running";
+		const run = toRun(row);
+		const schedule = this.stillWanted(run);
+		if (!schedule || schedule.owner !== "butterfly" || this.busy(schedule.id, run.id)) return false;
+		await this.launch(run, schedule, { sessionFile, prepare });
+		const latest = this.getRun(run.id)?.status;
+		return latest === "running" || latest === "done" || latest === "no_change";
+	}
+
+	private async launch(run: ScheduleRun, schedule: Schedule, resume?: { sessionFile: string; prepare: (slot: Slot) => void }): Promise<void> {
 		const sandbox = schedule.owner === "butterfly";
 		const cwd = sandbox ? this.core.paths.butterflyDir : schedule.cwd;
 		if (sandbox) {
@@ -1032,6 +1060,10 @@ export class SchedulerModule implements CoreModule {
 				await provider.ready();
 			} catch {
 				this.finishRun(run.id, "failed", { error: "蝶君的沙箱还没准备好" });
+				return;
+			}
+			if (!this.core.builtinActive.butterfly) {
+				this.updateRun(run.id, { status: "waiting", retry_at: this.clock() + 1000 });
 				return;
 			}
 			if (!this.stillWanted(run)) {
@@ -1063,14 +1095,22 @@ export class SchedulerModule implements CoreModule {
 			slot = await this.core.openSlot({
 				cwd,
 				sandbox,
-				sessionFile: schedule.sessionMode === "bound" ? (schedule.sessionFile ?? undefined) : undefined,
+				sessionFile: resume?.sessionFile ?? (schedule.sessionMode === "bound" ? (schedule.sessionFile ?? undefined) : undefined),
 				taskId,
 				unattended: true,
 				// Scheduled runs need their state tool from standard mode.
 				agentMode: "standard",
 			});
 		} catch (error) {
+			if (!this.core.builtinActive[schedule.owner]) {
+				this.updateRun(run.id, { status: "waiting", retry_at: this.clock() + 1000, task_id: taskId });
+				return;
+			}
 			this.finishRun(run.id, "failed", { error: error instanceof Error ? error.message : String(error) });
+			return;
+		}
+		if (!this.core.builtinActive[schedule.owner]) {
+			this.updateRun(run.id, { status: "waiting", retry_at: this.clock() + 1000, task_id: taskId });
 			return;
 		}
 		if (sandbox && !slot.sandboxed) {
@@ -1110,7 +1150,9 @@ export class SchedulerModule implements CoreModule {
 				});
 				if (!prepared) throw new RpcError("conflict", "这个会话无法加载日程工具和权限，计划没有执行");
 			}
-			await slot.prompt(this.composePrompt(schedule, this.getRun(run.id)!));
+			resume?.prepare(slot);
+			const prompt = this.composePrompt(schedule, this.getRun(run.id)!);
+			await slot.prompt(resume ? `从本次定时任务保存的进度继续。检查已有工具结果和产物，保留已完成步骤。\n\n${prompt}` : prompt);
 		} catch (error) {
 			this.active.delete(slot.slotId);
 			slot.releaseDshTask(`schedule:${run.id}`);
@@ -1201,6 +1243,8 @@ export class SchedulerModule implements CoreModule {
 
 	/** A trigger that came while the last run was going: run it now if still relevant. */
 	private async afterRun(scheduleId: string): Promise<void> {
+		const owner = this.get(scheduleId)?.owner;
+		if (owner && !this.core.builtinActive[owner]) return;
 		const row = this.db.get<{ pending_at: number | null }>("SELECT pending_at FROM schedules WHERE id = ?", scheduleId);
 		if (!row?.pending_at) return;
 		this.db.run("UPDATE schedules SET pending_at = NULL WHERE id = ?", scheduleId);

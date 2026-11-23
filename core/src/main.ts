@@ -117,6 +117,7 @@ phase("network");
 begin("open data and modules");
 const core = buildCore({
 	startup,
+	builtinModules: buildInfo().builtinModules,
 	updates: { testSource: args["update-test-source"] ?? process.env.DREAMFLUTTER_UPDATE_TEST_SOURCE, testThumbprints: (args["update-test-source"] || process.env.DREAMFLUTTER_UPDATE_TEST_SOURCE) ? (args["update-test-cert"] ?? process.env.DREAMFLUTTER_UPDATE_TEST_CERT ?? "").split(",").filter(Boolean) : [] },
 	paths,
 	agentDir,

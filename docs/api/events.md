@@ -1,5 +1,15 @@
 # 后台推送事件
 
+## module.conversation
+<!-- api:event -->
+
+当前连接打开的模块会话推送。按模块、资源、会话、轮次和 revision 合并；delta 带本轮累计文字，finished 带完整快照。断线重连读取当前会话。[报文和样例](module-conversations.md)
+
+## butterfly.recovery.changed
+<!-- api:event -->
+
+蝶君待核对的外部操作发生变化。窗口重新读取 `butterfly.recovery`，按操作 ID 呈现仍待核对的项。[操作结果核查与恢复](butterfly.md#butterflyrecovery)
+
 每条推送是独立的 JSON 对象。除会话附加和各事件明确说明的特例外，事件通过后台连接广播。刷新型事件允许重复，不携带完整状态时重新查询。
 
 ## attention.action

@@ -144,7 +144,7 @@ export class JobsModule implements CoreModule {
 		}).catch(error => this.core.log.warn("无法记录后台作业的结局", error));
 	}
 
-	trackSubagent(slot: Slot, cwd: string, label: string, cancel: () => void): TrackedJob | undefined {
+	trackSubagent(slot: Slot, cwd: string, label: string, cancel: LiveJob["cancel"]): TrackedJob | undefined {
 		if (this.shutdown) return undefined;
 		try {
 			const entry = this.track(slot, {

@@ -179,6 +179,12 @@ export class PatrolModule implements CoreModule {
 		await active?.task;
 	}
 
+	async suspendProduct(): Promise<void> {
+		const active = this.active;
+		active?.abort.abort(new Error("蝶君已停用，巡检已停止"));
+		await active?.task;
+	}
+
 	private arm(): void {
 		this.cancelTick?.();
 		const interval = this.core.settings.get().patrolIntervalMin;
@@ -190,7 +196,7 @@ export class PatrolModule implements CoreModule {
 			this.arm();
 			const now = this.clock.now();
 			// A delayed callback after sleep doesn't replay any missed boundaries.
-			if (now >= due && now < due + MINUTE) this.begin(false);
+			if (now >= due && now < due + MINUTE && this.core.builtinActive.butterfly) this.begin(false);
 			else this.changed();
 		}, due - at);
 	}
@@ -251,6 +257,7 @@ export class PatrolModule implements CoreModule {
 	}
 
 	private begin(manual: boolean): { runId: string } {
+		if (!this.core.builtinActive.butterfly) throw new RpcError("unavailable", "蝶君已停用。");
 		if (this.stopping) throw new RpcError("unavailable", "后台正在退出");
 		const at = this.clock.now();
 		const cooldown = manual ? this.cooldownUntil(at) : null;

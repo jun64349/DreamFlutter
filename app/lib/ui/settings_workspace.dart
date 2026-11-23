@@ -16,6 +16,7 @@ import 'sandbox_panel.dart';
 import 'backup_panel.dart';
 import 'data_storage_panel.dart';
 import 'desktop_plugins_panel.dart';
+import 'desktop_module_views.dart';
 import 'security_panel.dart';
 import 'web_search_panel.dart';
 import 'package_sources_panel.dart';
@@ -138,7 +139,17 @@ class SettingsPageState extends State<SettingsPage>{
   @override void dispose(){_agent?.settingsTarget.removeListener(_jump);_agent?.desktopPlugins.removeListener(_pluginsChanged);_search.dispose();super.dispose();}
   List<_SettingsGroup> _groups(AgentController a) {
     final byName = {for (final group in _storedGroups(a)) group.name: group};
-    return [for (final name in ['通用', '蝶君', '记忆', '模型', '工作台', '外观', '窗口与通知', if (Platform.isWindows) '插件', '数据与安全', '归档与回收', '关于与更新', '开发者选项']) byName[name]!];
+    return [
+      for (final name in ['通用', '蝶君', '记忆', '模型', '工作台', '外观', '窗口与通知', if (Platform.isWindows) '插件', '数据与安全', '归档与回收', '关于与更新', '开发者选项']) byName[name]!,
+      for (final plugin in a.desktopPlugins.activeModules)
+        if (desktopModuleSettingsViews[plugin.module!.settings] case final view?)
+          _SettingsGroup(plugin.title, desktopModuleViews[plugin.module!.view]!.icon, [
+            _Setting(view.words, KeyedSubtree(
+              key: ValueKey('desktop-module-settings-${plugin.module!.id}'),
+              child: view.page,
+            )),
+          ], const []),
+    ];
   }
 
   List<_SettingsGroup> _storedGroups(AgentController a){
@@ -352,12 +363,13 @@ class SettingsPageState extends State<SettingsPage>{
     }
     void choose(String name)async{FocusManager.instance.primaryFocus?.unfocus();await Future<void>.delayed(Duration.zero);if(mounted)await _choose(name);}
     const headings={'通用':'我与蝶君','蝶君':'我与蝶君','记忆':'我与蝶君','模型':'工作','工作台':'工作','外观':'应用','窗口与通知':'应用','插件':'应用','数据与安全':'应用','归档与回收':'更多','关于与更新':'更多','开发者选项':'更多'};
+    String heading(_SettingsGroup group) => headings[group.name] ?? '模块';
     Widget nav()=>ListView(padding:EdgeInsets.zero,children:[
       search(),
       const SizedBox(height:10),
       for(final (i,g) in groups.indexed) ...[
-        if(i==0||headings[g.name]!=headings[groups[i-1].name])
-          Padding(padding:const EdgeInsets.fromLTRB(10,12,10,4),child:Text(headings[g.name]!,style:TextStyle(fontSize:11.5,fontWeight:FontWeight.w600,color:colors.muted))),
+        if(i==0||heading(g)!=heading(groups[i-1]))
+          Padding(padding:const EdgeInsets.fromLTRB(10,12,10,4),child:Text(heading(g),style:TextStyle(fontSize:11.5,fontWeight:FontWeight.w600,color:colors.muted))),
         TourAnchor('settings-nav-${g.name}',child:_NavItem(key:ValueKey('settings-nav-${g.name}'),icon:g.icon,label:g.name,selected:q.isEmpty&&g.name==current.name,onTap:()=>choose(g.name))),
       ],
     ]);

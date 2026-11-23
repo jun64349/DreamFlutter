@@ -2,7 +2,15 @@
 
 文档总目录在 [docs/README.md](docs/README.md)。开工前先读 [docs/NEW-AGENT-START.md](docs/NEW-AGENT-START.md)（接手须知：用户、规矩、方向、环境）、[docs/HANDOFF.md](docs/HANDOFF.md) 最上面的当前状态和 [docs/dev-guide.md](docs/dev-guide.md)。界面以 [docs/design/v1-redesign-spec.md](docs/design/v1-redesign-spec.md) 和原型 [docs/design/prototype/v1-redesign.html](docs/design/prototype/v1-redesign.html) 为准（2026-11-14 用户要求整体 UI 重做；概念、流程、用词仍看 [docs/design/interaction-design.md](docs/design/interaction-design.md)）。跟用户说话一律用平实的中文。
 
-## 当前工作树 · V1.1.0 后台迁移（用户 2026-11-20 定）
+## 当前工作树 · Windows 2.0.0-preview.3
+
+所有产品模块默认具备 Agent 循环、可按模块替换的运行时、记忆管理及快照。做模块或调整契约，先读[统一模块接口与联动规范](docs/api/module-interfaces.md)。各模块保留完整的接口分类，标注已实现、条件可用和预留项；公开数据由两端声明格式与版本。窗口和后台使用相同的稳定 ID、状态与数据归属。
+
+后台新增或调整产品模块遵循[按模块归档的规范](docs/dev-guide.md#后台按模块归档)，把该模块的专用逻辑、脚本和资源放入对应模块目录。共享能力按[模块与 Agent 能力的接口约定](docs/architecture/module-capabilities.md)提供。
+
+在 `E:\claude\DreamFlutter-2.0` 开发。左栏第一行「模块管理」暂时打开设置的插件分组，下方依次为工作台、蝶君、已启用的独立模块。独立模块同时设计主页面和左栏中段，底部保留用户、花费和设置。开发管理页面先读[管理接口与报文](docs/api/module-management-ui.md)。产品入口见[预览版说明](docs/releases/v2.0.0-preview.3.md)，最新验证见[交接记录](docs/HANDOFF.md)。macOS 在 Windows 2.0.0 正式版完成后再迁移。
+
+## V1.1.0 后台迁移（用户 2026-11-20 定）
 
 V1.1.0 只交付 Windows。macOS 等 V2.0.0 完成后再迁移。本阶段将现有平台迁到 DeepSeek Harness 官方后台架构。已有功能尽量做成随软件内置、由程序固定装配的系统插件。Windows 蝶君改用原生工作空间，验收包括实际工作、文件隔离、联网开关和退出清理。完成 V1.1.0 后再规划 V1.2.0 和 V1.3.0。范围与完成标准见 [roadmap 页首](docs/roadmap.md)，进度见 [HANDOFF](docs/HANDOFF.md)。工作树、分支和历史调研路径中的 `2.0` 是早期名称。
 

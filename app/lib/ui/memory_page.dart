@@ -144,11 +144,7 @@ class _MemoryPageState extends State<MemoryPage> {
   }
 
   Future<void> _add() async {
-    final saved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _AddMemoryDialog(agent: _agent),
-    );
+    final saved = await showAddMemoryDialog(context, _agent);
     if (saved == true) await _model.load();
   }
 
@@ -399,15 +395,26 @@ class _GroupTag extends StatelessWidget {
   }
 }
 
+Future<bool?> showAddMemoryDialog(
+  BuildContext context,
+  AgentController agent, {
+  String? globalDraft,
+}) => showDialog<bool>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => _AddMemoryDialog(agent: agent, globalDraft: globalDraft),
+);
+
 class _AddMemoryDialog extends StatefulWidget {
-  const _AddMemoryDialog({required this.agent});
+  const _AddMemoryDialog({required this.agent, this.globalDraft});
   final AgentController agent;
+  final String? globalDraft;
   @override
   State<_AddMemoryDialog> createState() => _AddMemoryDialogState();
 }
 
 class _AddMemoryDialogState extends State<_AddMemoryDialog> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.globalDraft);
   String _scope = 'global';
   bool _busy = false;
   String? _error;
@@ -418,7 +425,16 @@ class _AddMemoryDialogState extends State<_AddMemoryDialog> {
   }
 
   Future<void> _save() async {
-    if (_busy || _text.text.trim().isEmpty) return;
+    final content = _text.text.trim();
+    if (_busy || content.isEmpty) return;
+    if (widget.globalDraft != null && !widget.agent.desktopPlugins.active('memory')) {
+      setState(() => _error = '记忆插件已停用');
+      return;
+    }
+    if (widget.globalDraft != null && content.length > 2000) {
+      setState(() => _error = '一条记忆最多 2000 字，请保留要记下的部分');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -426,7 +442,7 @@ class _AddMemoryDialogState extends State<_AddMemoryDialog> {
     try {
       final result = memoryMap(
         await widget.agent.backend.call('memory.save', {
-          'content': _text.text.trim(),
+          'content': content,
           'kind': 'background',
           'scope': _scope,
           if (_scope == 'workspace') 'cwd': widget.agent.workspace,
@@ -449,13 +465,15 @@ class _AddMemoryDialogState extends State<_AddMemoryDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
-      title: const Text('添加记忆'),
+      title: Text(widget.globalDraft == null ? '添加记忆' : '存为全局记忆'),
+      scrollable: widget.globalDraft != null,
       content: SizedBox(
         width: 480,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
+              key: const ValueKey('add-memory-content'),
               controller: _text,
               enabled: !_busy,
               autofocus: true,
@@ -463,8 +481,8 @@ class _AddMemoryDialogState extends State<_AddMemoryDialog> {
               maxLines: 6,
               decoration: const InputDecoration(hintText: '想记下什么？'),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            if (widget.globalDraft == null) const SizedBox(height: 16),
+            if (widget.globalDraft == null) DropdownButtonFormField<String>(
               initialValue: _scope,
               decoration: const InputDecoration(labelText: '记在哪里'),
               items: const [
@@ -492,7 +510,11 @@ class _AddMemoryDialogState extends State<_AddMemoryDialog> {
           onPressed: _busy ? null : () => Navigator.pop(context, false),
           child: const Text('取消'),
         ),
-        FilledButton(onPressed: _busy ? null : _save, child: const Text('添加')),
+        FilledButton(
+          key: const ValueKey('add-memory-confirm'),
+          onPressed: _busy ? null : _save,
+          child: const Text('添加'),
+        ),
       ],
     ),
   );

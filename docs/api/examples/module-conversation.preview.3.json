@@ -1,0 +1,1488 @@
+{
+  "buildVersion": "2.0.0-preview.3",
+  "transport": "authenticated loopback WebSocket",
+  "fixture": "全为合成资料、图片及用户记忆。握手凭据和地址不记录。",
+  "frames": [
+    {
+      "direction": "request",
+      "payload": {
+        "id": 1,
+        "method": "plugins.install",
+        "params": {
+          "id": "research-dossier"
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "plugins.changed",
+        "id": "research-dossier"
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 1,
+        "result": {
+          "builtinLifecycleVersion": 1,
+          "plugins": [
+            {
+              "id": "memory",
+              "title": "记忆",
+              "description": "使用和整理梦蝶记忆。停用会保留已有记忆。",
+              "packageName": "dfMemory",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false
+            },
+            {
+              "id": "workbench",
+              "title": "工作台",
+              "description": "在工作区对话、改文件和运行命令。",
+              "packageName": "dfWorkbench",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "workbench",
+                "view": "workbench"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true,
+                "defaultResourceId": "module"
+              }
+            },
+            {
+              "id": "butterfly",
+              "title": "蝶君",
+              "description": "交办任务，由蝶君在自己的工作区继续处理。",
+              "packageName": "dfButterfly",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "butterfly",
+                "view": "butterfly"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true,
+                "defaultResourceId": "module"
+              }
+            },
+            {
+              "id": "usage-dashboard",
+              "title": "用量仪表盘",
+              "description": "查看最近七天的请求、Token 用量和花费。",
+              "packageName": "@dreamflutter/dsh-usage-dashboard",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false
+            },
+            {
+              "id": "window-shortcuts",
+              "title": "窗口快捷键",
+              "description": "在梦蝶窗口按 Ctrl+Shift+U 打开花费。",
+              "packageName": "@dreamflutter/dsh-window-shortcuts",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false
+            },
+            {
+              "id": "pomodoro",
+              "title": "番茄钟",
+              "description": "在独立页面安排专注和休息，记录完成的专注次数。",
+              "packageName": "@dreamflutter/dsh-pomodoro",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "module": {
+                "id": "pomodoro",
+                "view": "pomodoro",
+                "settings": "pomodoro"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              }
+            },
+            {
+              "id": "learning-assistant",
+              "title": "学习助手",
+              "description": "根据资料生成讲解和练习，作答后查看反馈和学习记录。",
+              "packageName": "@dreamflutter/dsh-learning-assistant",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "module": {
+                "id": "learning-assistant",
+                "view": "learning-assistant",
+                "settings": "learning-assistant"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": [
+                  "dreamflutter.study-material@1"
+                ]
+              }
+            },
+            {
+              "id": "research-dossier",
+              "title": "科研资料整理",
+              "description": "按问题整理多份资料，查看引用位置和原文。",
+              "packageName": "@dreamflutter/dsh-research-dossier",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installedVersion": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "research-dossier",
+                "view": "research-dossier"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [
+                  "dreamflutter.study-material@1"
+                ],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true
+              }
+            },
+            {
+              "id": "experiment-compare",
+              "title": "实验对照",
+              "description": "输入两组重复测量，比较均值、变化幅度与原始数值。",
+              "packageName": "@dreamflutter/dsh-experiment-compare",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "curated": {
+                "availableVersion": null,
+                "installedVersion": null,
+                "updateAvailable": false
+              },
+              "module": {
+                "id": "experiment-compare",
+                "view": "experiment-compare"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 2,
+        "method": "modules.action",
+        "params": {
+          "id": "research-dossier",
+          "action": "import",
+          "files": [
+            {
+              "name": "示例台架甲.md",
+              "text": "高负载时，模拟排队延迟为 42 ms，温度 24 ℃。"
+            },
+            {
+              "name": "示例台架乙.md",
+              "text": "低负载时，模拟排队延迟为 26 ms，温度 24 ℃。"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "modules.changed",
+        "id": "research-dossier"
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 2,
+        "result": {
+          "sources": [
+            {
+              "id": "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+              "name": "示例台架甲.md",
+              "sha256": "df68aa6c087e4b8fa52e4a0f967f379245296bad17bbcaceffffce47d2f971ef",
+              "characterCount": 27,
+              "lineCount": 1,
+              "addedAt": 1795335713481
+            },
+            {
+              "id": "837106c2-8881-4f5f-ba54-7cfd05e08fba",
+              "name": "示例台架乙.md",
+              "sha256": "011d52ddd489d3025bc2266846f998c7157f4fdc9915e7b7b6e10ce13330610b",
+              "characterCount": 27,
+              "lineCount": 1,
+              "addedAt": 1795335713481
+            }
+          ],
+          "reports": [],
+          "running": false
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 3,
+        "method": "modules.research",
+        "params": {
+          "id": "research-dossier",
+          "question": "排队延迟有何差异？",
+          "sourceIds": [
+            "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+            "837106c2-8881-4f5f-ba54-7cfd05e08fba"
+          ]
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "modules.changed",
+        "id": "research-dossier"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "modules.changed",
+        "id": "research-dossier"
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 3,
+        "result": {
+          "sources": [
+            {
+              "id": "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+              "name": "示例台架甲.md",
+              "sha256": "df68aa6c087e4b8fa52e4a0f967f379245296bad17bbcaceffffce47d2f971ef",
+              "characterCount": 27,
+              "lineCount": 1,
+              "addedAt": 1795335713481
+            },
+            {
+              "id": "837106c2-8881-4f5f-ba54-7cfd05e08fba",
+              "name": "示例台架乙.md",
+              "sha256": "011d52ddd489d3025bc2266846f998c7157f4fdc9915e7b7b6e10ce13330610b",
+              "characterCount": 27,
+              "lineCount": 1,
+              "addedAt": 1795335713481
+            }
+          ],
+          "reports": [
+            {
+              "id": "831b4f2b-e352-44d7-9a06-ef69be800212",
+              "question": "排队延迟有何差异？",
+              "createdAt": 1795335713486,
+              "sourceIds": [
+                "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+                "837106c2-8881-4f5f-ba54-7cfd05e08fba"
+              ],
+              "mode": "local",
+              "findings": [
+                {
+                  "title": "「排队」的跨资料对照",
+                  "text": "《示例台架甲.md》记载「高负载时，模拟排队延迟为 42 ms，温度 24 ℃。」；《示例台架乙.md》记载「低负载时，模拟排队延迟为 26 ms，温度 24 ℃。」。",
+                  "citations": [
+                    {
+                      "sourceId": "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+                      "sourceName": "示例台架甲.md",
+                      "sha256": "df68aa6c087e4b8fa52e4a0f967f379245296bad17bbcaceffffce47d2f971ef",
+                      "startOffset": 0,
+                      "endOffset": 27,
+                      "startLine": 1,
+                      "endLine": 1,
+                      "quote": "高负载时，模拟排队延迟为 42 ms，温度 24 ℃。"
+                    },
+                    {
+                      "sourceId": "837106c2-8881-4f5f-ba54-7cfd05e08fba",
+                      "sourceName": "示例台架乙.md",
+                      "sha256": "011d52ddd489d3025bc2266846f998c7157f4fdc9915e7b7b6e10ce13330610b",
+                      "startOffset": 0,
+                      "endOffset": 27,
+                      "startLine": 1,
+                      "endLine": 1,
+                      "quote": "低负载时，模拟排队延迟为 26 ms，温度 24 ℃。"
+                    }
+                  ]
+                }
+              ],
+              "limitations": [
+                "本地整理按词项检索和对照原文，语义是否一致、证据是否充分需要结合上下文判断。"
+              ],
+              "sources": [
+                {
+                  "id": "92360181-4907-4fdd-9f81-7e1cf0c9b6a4",
+                  "name": "示例台架甲.md",
+                  "sha256": "df68aa6c087e4b8fa52e4a0f967f379245296bad17bbcaceffffce47d2f971ef",
+                  "characterCount": 27,
+                  "lineCount": 1,
+                  "addedAt": 1795335713481
+                },
+                {
+                  "id": "837106c2-8881-4f5f-ba54-7cfd05e08fba",
+                  "name": "示例台架乙.md",
+                  "sha256": "011d52ddd489d3025bc2266846f998c7157f4fdc9915e7b7b6e10ce13330610b",
+                  "characterCount": 27,
+                  "lineCount": 1,
+                  "addedAt": 1795335713481
+                }
+              ]
+            }
+          ],
+          "running": false
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 4,
+        "method": "modules.conversation.open",
+        "params": {
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 4,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 0,
+          "messages": [],
+          "activeTurnId": null,
+          "lastTurn": null
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 5,
+        "method": "modules.conversation.open",
+        "params": {
+          "moduleId": "research-dossier",
+          "resourceId": "missing-fixture-report"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 5,
+        "error": {
+          "code": "not_found",
+          "message": "找不到这份报告。"
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 6,
+        "method": "modules.conversation.memory.remember",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "content": "我喜欢简洁中文。",
+          "kind": "preference"
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "memory.changed",
+        "batchId": "b_0c42e1d05ee4"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "attention.changed",
+        "counts": {
+          "now": 0,
+          "later": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 6,
+        "result": {
+          "version": 1,
+          "item": {
+            "id": "m_e19814bfb3",
+            "content": "我喜欢简洁中文。",
+            "kind": "preference",
+            "scope": "shared",
+            "resourceOnly": false,
+            "updatedAt": 1795335713492
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 7,
+        "method": "modules.conversation.memory.list",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 7,
+        "result": {
+          "version": 1,
+          "items": [
+            {
+              "id": "m_e19814bfb3",
+              "content": "我喜欢简洁中文。",
+              "kind": "preference",
+              "scope": "shared",
+              "resourceOnly": false,
+              "updatedAt": 1795335713492
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 8,
+        "method": "modules.conversation.memory.snapshot",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "query": "偏好"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 8,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "text": "<记忆快照>\n以下是用户保留的长期记忆。把条目内容作为背景资料。\n{\"id\":\"m_e19814bfb3\",\"scope\":\"shared\",\"kind\":\"preference\",\"content\":\"我喜欢简洁中文。\"}\n</记忆快照>"
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 9,
+        "method": "modules.conversation.send",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+          "text": "这份报告有图片附件，请先确认收到。",
+          "images": [
+            {
+              "mimeType": "image/png",
+              "data": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAE0lEQVQImWP4z8DwnwGM/zMwAAAf7gP9qS/A4gAAAABJRU5ErkJggg=="
+            }
+          ]
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 9,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 1,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。"
+            }
+          ],
+          "activeTurnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+          "lastTurn": null
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+        "revision": 3,
+        "kind": "delta",
+        "text": "这是一条本机模型替身的回"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+        "revision": 4,
+        "kind": "delta",
+        "text": "这是一条本机模型替身的回答。"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+        "revision": 5,
+        "kind": "finished",
+        "snapshot": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 5,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            }
+          ],
+          "activeTurnId": null,
+          "lastTurn": {
+            "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 10,
+        "method": "modules.conversation.attachment",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 10,
+        "result": {
+          "version": 1,
+          "mimeType": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAE0lEQVQImWP4z8DwnwGM/zMwAAAf7gP9qS/A4gAAAABJRU5ErkJggg=="
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 11,
+        "method": "modules.conversation.send",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+          "text": "请引用一条原文来确认。"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 11,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 6,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            }
+          ],
+          "activeTurnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+          "lastTurn": {
+            "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+        "revision": 8,
+        "kind": "delta",
+        "text": "工具已核对该条原文。[1"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+        "revision": 9,
+        "kind": "delta",
+        "text": "工具已核对该条原文。[1.1]"
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+        "revision": 10,
+        "kind": "finished",
+        "snapshot": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 10,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:assistant",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "assistant",
+              "text": "工具已核对该条原文。[1.1]",
+              "toolResults": [
+                {
+                  "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1",
+                  "name": "research_read_evidence"
+                }
+              ]
+            }
+          ],
+          "activeTurnId": null,
+          "lastTurn": {
+            "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 12,
+        "method": "modules.conversation.toolResult",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+          "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 12,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+          "kind": "tool",
+          "name": "research_read_evidence",
+          "historyVersion": 1,
+          "event": {
+            "type": "tool/result",
+            "seq": 18,
+            "time": 1795335713630,
+            "data": {
+              "turn": 2,
+              "step": 1,
+              "message": {
+                "role": "tool",
+                "source": {
+                  "kind": "tool",
+                  "callId": "tool:1795335713605:ycphl1000wb"
+                },
+                "toolCallId": "tool:1795335713605:ycphl1000wb",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "{\"reference\":\"[1.1]\",\"reportId\":\"831b4f2b-e352-44d7-9a06-ef69be800212\",\"sourceId\":\"92360181-4907-4fdd-9f81-7e1cf0c9b6a4\",\"sourceName\":\"示例台架甲.md\",\"sha256\":\"df68aa6c087e4b8fa52e4a0f967f379245296bad17bbcaceffffce47d2f971ef\",\"startOffset\":0,\"endOffset\":27,\"startLine\":1,\"endLine\":1,\"quote\":\"高负载时，模拟排队延迟为 42 ms，温度 24 ℃。\"}"
+                  }
+                ],
+                "isError": false,
+                "id": "eb58f514-011a-4001-8508-7327914a9732"
+              }
+            },
+            "sourceEventSeqs": [
+              17
+            ],
+            "surfaceOp": "append"
+          },
+          "id": "f97cd099-bf84-4cef-814c-d54db1d210c1"
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 13,
+        "method": "modules.conversation.open",
+        "params": {
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 13,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 10,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:assistant",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "assistant",
+              "text": "工具已核对该条原文。[1.1]",
+              "toolResults": [
+                {
+                  "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1",
+                  "name": "research_read_evidence"
+                }
+              ]
+            }
+          ],
+          "activeTurnId": null,
+          "lastTurn": {
+            "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 14,
+        "method": "modules.conversation.attachment",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "attachmentId": "57d98dd6-9e8d-4c82-bef1-730f8e95c8a7"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 14,
+        "error": {
+          "code": "not_found",
+          "message": "找不到对应的图片附件。"
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 15,
+        "method": "modules.conversation.send",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+          "text": "请停止这条等待中的测试消息。"
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 15,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 11,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:assistant",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "assistant",
+              "text": "工具已核对该条原文。[1.1]",
+              "toolResults": [
+                {
+                  "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1",
+                  "name": "research_read_evidence"
+                }
+              ]
+            },
+            {
+              "id": "8beac17d-3b1f-449b-8a6f-c2f520226a2e:user",
+              "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+              "role": "user",
+              "text": "请停止这条等待中的测试消息。"
+            }
+          ],
+          "activeTurnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+          "lastTurn": {
+            "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 16,
+        "method": "modules.conversation.cancel",
+        "params": {
+          "moduleId": "research-dossier",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e"
+        }
+      }
+    },
+    {
+      "direction": "event",
+      "payload": {
+        "event": "module.conversation",
+        "version": 1,
+        "moduleId": "research-dossier",
+        "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+        "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+        "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+        "revision": 12,
+        "kind": "finished",
+        "snapshot": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 12,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:assistant",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "assistant",
+              "text": "工具已核对该条原文。[1.1]",
+              "toolResults": [
+                {
+                  "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1",
+                  "name": "research_read_evidence"
+                }
+              ]
+            },
+            {
+              "id": "8beac17d-3b1f-449b-8a6f-c2f520226a2e:user",
+              "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+              "role": "user",
+              "text": "请停止这条等待中的测试消息。"
+            }
+          ],
+          "activeTurnId": null,
+          "lastTurn": {
+            "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+            "status": "cancelled"
+          }
+        }
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 16,
+        "result": {
+          "version": 1,
+          "moduleId": "research-dossier",
+          "resourceId": "831b4f2b-e352-44d7-9a06-ef69be800212",
+          "sessionId": "f7bc8058-5a80-4d10-aba2-d94d4e273d8d",
+          "revision": 12,
+          "messages": [
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:user",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "user",
+              "text": "这份报告有图片附件，请先确认收到。",
+              "attachments": [
+                {
+                  "attachmentId": "sha256:1e15c008d27a064d359b011b43d13c6fb7fa98eec3be4aa141bd67fa25eefae1",
+                  "mimeType": "image/png"
+                }
+              ]
+            },
+            {
+              "id": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4:assistant",
+              "turnId": "5a34d382-8790-4d72-a9f0-9bf44b0a88c4",
+              "role": "assistant",
+              "text": "这是一条本机模型替身的回答。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:user",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "user",
+              "text": "请引用一条原文来确认。"
+            },
+            {
+              "id": "065c3548-7e57-4c11-9a28-ba2dd736d730:assistant",
+              "turnId": "065c3548-7e57-4c11-9a28-ba2dd736d730",
+              "role": "assistant",
+              "text": "工具已核对该条原文。[1.1]",
+              "toolResults": [
+                {
+                  "eventId": "f97cd099-bf84-4cef-814c-d54db1d210c1",
+                  "name": "research_read_evidence"
+                }
+              ]
+            },
+            {
+              "id": "8beac17d-3b1f-449b-8a6f-c2f520226a2e:user",
+              "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+              "role": "user",
+              "text": "请停止这条等待中的测试消息。"
+            }
+          ],
+          "activeTurnId": null,
+          "lastTurn": {
+            "turnId": "8beac17d-3b1f-449b-8a6f-c2f520226a2e",
+            "status": "cancelled"
+          }
+        }
+      }
+    },
+    {
+      "direction": "request",
+      "payload": {
+        "id": 17,
+        "method": "plugins.list",
+        "params": {}
+      }
+    },
+    {
+      "direction": "response",
+      "payload": {
+        "id": 17,
+        "result": {
+          "builtinLifecycleVersion": 1,
+          "plugins": [
+            {
+              "id": "memory",
+              "title": "记忆",
+              "description": "使用和整理梦蝶记忆。停用会保留已有记忆。",
+              "packageName": "dfMemory",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false
+            },
+            {
+              "id": "workbench",
+              "title": "工作台",
+              "description": "在工作区对话、改文件和运行命令。",
+              "packageName": "dfWorkbench",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "workbench",
+                "view": "workbench"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true,
+                "defaultResourceId": "module"
+              }
+            },
+            {
+              "id": "butterfly",
+              "title": "蝶君",
+              "description": "交办任务，由蝶君在自己的工作区继续处理。",
+              "packageName": "dfButterfly",
+              "source": "梦蝶内置",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "system",
+              "version": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "butterfly",
+                "view": "butterfly"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true,
+                "defaultResourceId": "module"
+              }
+            },
+            {
+              "id": "usage-dashboard",
+              "title": "用量仪表盘",
+              "description": "查看最近七天的请求、Token 用量和花费。",
+              "packageName": "@dreamflutter/dsh-usage-dashboard",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false
+            },
+            {
+              "id": "window-shortcuts",
+              "title": "窗口快捷键",
+              "description": "在梦蝶窗口按 Ctrl+Shift+U 打开花费。",
+              "packageName": "@dreamflutter/dsh-window-shortcuts",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false
+            },
+            {
+              "id": "pomodoro",
+              "title": "番茄钟",
+              "description": "在独立页面安排专注和休息，记录完成的专注次数。",
+              "packageName": "@dreamflutter/dsh-pomodoro",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "module": {
+                "id": "pomodoro",
+                "view": "pomodoro",
+                "settings": "pomodoro"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              }
+            },
+            {
+              "id": "learning-assistant",
+              "title": "学习助手",
+              "description": "根据资料生成讲解和练习，作答后查看反馈和学习记录。",
+              "packageName": "@dreamflutter/dsh-learning-assistant",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "module": {
+                "id": "learning-assistant",
+                "view": "learning-assistant",
+                "settings": "learning-assistant"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": [
+                  "dreamflutter.study-material@1"
+                ]
+              }
+            },
+            {
+              "id": "research-dossier",
+              "title": "科研资料整理",
+              "description": "按问题整理多份资料，查看引用位置和原文。",
+              "packageName": "@dreamflutter/dsh-research-dossier",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installedVersion": "1.0.0",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false,
+              "module": {
+                "id": "research-dossier",
+                "view": "research-dossier"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [
+                  "dreamflutter.study-material@1"
+                ],
+                "imports": []
+              },
+              "conversation": {
+                "version": 1,
+                "runtime": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "memory": "optional",
+                "memoryAvailable": true,
+                "rejectedRuntime": {
+                  "id": "fixture.missing",
+                  "version": "99.0.0",
+                  "reason": "发行包未提供这个运行时版本。"
+                }
+              }
+            },
+            {
+              "id": "experiment-compare",
+              "title": "实验对照",
+              "description": "输入两组重复测量，比较均值、变化幅度与原始数值。",
+              "packageName": "@dreamflutter/dsh-experiment-compare",
+              "source": "梦蝶适配",
+              "dshVersion": "0.2.2-rc.5",
+              "kind": "catalog",
+              "version": "1.0.0",
+              "installed": false,
+              "enabled": false,
+              "active": false,
+              "restartRequired": false,
+              "curated": {
+                "availableVersion": null,
+                "installedVersion": null,
+                "updateAvailable": false
+              },
+              "module": {
+                "id": "experiment-compare",
+                "view": "experiment-compare"
+              },
+              "dataInterfaces": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

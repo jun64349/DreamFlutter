@@ -252,6 +252,9 @@ export class GoalScheduler {
 			const approval = this.db.get<ApprovalRow>("SELECT * FROM goal_approvals WHERE id=? AND status='pending'", id);
 			if (!approval) throw new RpcError("gone", "这个待确认事项已经处理或失效");
 			const row = this.required(approval.goal_id), at = this.clock();
+			if (!this.core.builtinActive.butterfly && this.core.module(GoalsModule)?.executor.butterflyGoal(toGoal(row))) {
+				throw new RpcError("unavailable", "蝶君已停用。");
+			}
 			if (row.revision !== approval.revision || this.emergency()) throw new RpcError("version_conflict", "目标刚被修改或停止，请重新读取");
 			if (approval.kind === "acceptance" && (row.stop_intent || row.status !== "waiting_user" || row.reason !== "acceptance")) {
 				throw new RpcError("gone", "这个目标当前未在等待验收");
@@ -1344,6 +1347,10 @@ export class GoalsModule implements CoreModule {
 		core.register("goals.control", p => {
 			const action = CONTROLS.find(action => action === p.action);
 			if (!action) throw new RpcError("bad_request", "目标操作无效");
+			const goal = typeof p.id === "string" ? scheduler.get(p.id) : undefined;
+			if (action === "resume" && goal && !this.executor.productAllows(goal)) {
+				throw new RpcError("unavailable", "启用蝶君并核对中断的操作后再继续。");
+			}
 			return scheduler.control(str(p.id), action, str(p.operationId));
 		});
 		core.register("goals.budget", p => p.budget === undefined

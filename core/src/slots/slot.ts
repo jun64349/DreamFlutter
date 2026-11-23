@@ -60,6 +60,7 @@ export interface SlotInfo {
 }
 
 export interface SlotHooks {
+	assertPromptAllowed?(slot: Slot): void;
 	resolveModel?(model: Model<Api>): Model<Api>;
 	modelWindow?(model: Model<Api>): number | null;
 	/** A record in Pi RPC wire format (event, response or extension UI request). */
@@ -643,7 +644,9 @@ export class Slot {
 
 	private async sendPrompt(message: string, options: Record<string, unknown> = {}): Promise<string> {
 		if (this.legacyPath) throw new Error("旧会话只读，请先选择「继续」");
+		this.hooks.assertPromptAllowed?.(this);
 		await this.refreshModelConfig();
+		this.hooks.assertPromptAllowed?.(this);
 		if (this.closing) throw new Error("会话正在关闭");
 		if (this.firstSend) throw new Error("侧边对话正在保存并发送，请等待结果");
 		this.lastActivity = now();
@@ -867,10 +870,12 @@ export class Slot {
 		const blocks = await content.admit(input.text, input.images);
 		await this.config?.dsh?.()?.refreshModels();
 		try {
+			this.hooks.assertPromptAllowed?.(this);
 			if (this.closing || this.session !== previous) throw new Error("会话已关闭，未发送消息");
 			const running = session.agent.status === "running";
 			if (running && !behavior) throw new Error("请等待当前回复结束");
 			if (!running) await workbench?.prepare(input.text, input.images);
+			this.hooks.assertPromptAllowed?.(this);
 			if (this.dshNavigating || this.compacting || generation !== this.dshSendGeneration || this.dsh?.session !== session) throw new Error("消息发送已取消");
 			session.agent.model.select(this.dshModel());
 			session.send(blocks, behavior === "steer");

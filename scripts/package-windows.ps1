@@ -30,7 +30,12 @@ param(
     [string]$VelopackToolsDir,
     [string]$BundledCache,
     [string]$NodeRuntime = $env:DREAMFLUTTER_NODE,
+    [ValidateSet('workbench', 'butterfly')]
+    [AllowEmptyCollection()]
+    [string[]]$BuiltinModules = @('workbench', 'butterfly'),
     [switch]$FailStartupForTest,
+    # Add the verified module feed inside the payload for a standalone offline installer.
+    [switch]$BundleCuratedFeed,
     # 内测版（第 6 步朋友内测，用户 2026-11-19 定）：激活码一步、只走随想 GPT Pro、不检查更新、沙箱镜像随包。
     [switch]$Beta
 )
@@ -45,6 +50,12 @@ $node = foreach ($candidate in $candidates) {
     if ((& $candidate -p process.arch) -eq 'x64') { (Resolve-Path -LiteralPath $candidate).Path; break }
 }
 if (-not $node) { throw 'The bundled DSH backend requires x64 Node.js >=24.9. Pass -NodeRuntime with its full path.' }
+$nodeDirectory = Split-Path -Parent $node
+$nodeLicense = Join-Path $nodeDirectory 'LICENSE'
+if (-not (Test-Path -LiteralPath $nodeLicense -PathType Leaf) -and (Split-Path -Leaf $nodeDirectory) -eq 'runtime') {
+    $nodeLicense = Join-Path (Split-Path -Parent $nodeDirectory) 'licenses/Node-LICENSE.txt'
+}
+if (-not (Test-Path -LiteralPath $nodeLicense -PathType Leaf)) { throw "No Node.js license found for the selected runtime: $node" }
 $npmCli = Join-Path (Split-Path -Parent (Get-Command npm.cmd -ErrorAction Stop).Source) 'node_modules/npm/bin/npm-cli.js'
 & $node (Join-Path $PSScriptRoot 'verify-dsh-runtime.mjs') (Join-Path $root 'core')
 if ($LASTEXITCODE -ne 0) { throw 'The source DSH runtime failed its compatibility check.' }
@@ -145,8 +156,7 @@ if ($Beta) {
 # 4. Node.js.
 New-Item -ItemType Directory -Force "$target\runtime", "$target\licenses" | Out-Null
 Copy-Item $node "$target\runtime\node.exe"
-$nodeLicense = Join-Path (Split-Path $node) "LICENSE"
-if (Test-Path $nodeLicense) { Copy-Item $nodeLicense "$target\licenses\Node-LICENSE.txt" }
+Copy-Item -LiteralPath $nodeLicense -Destination "$target\licenses\Node-LICENSE.txt"
 @"
 ripgrep (rg.exe): https://github.com/BurntSushi/ripgrep, dual-licensed under the Unlicense and MIT.
 fd (fd.exe): https://github.com/sharkdp/fd, dual-licensed under MIT and Apache-2.0.
@@ -171,8 +181,20 @@ DreamFlutter $version（Windows x64 免安装版）
 "@ | Set-Content -Encoding utf8 "$target\使用说明.txt"
 
 Write-Host "Done: $target"
-[IO.File]::WriteAllText((Join-Path $target 'build-info.json'), (@{version=$version;build=[string]$buildNumber;platform='win32';arch='x64';signed=$false;failStartup=[bool]$FailStartupForTest} | ConvertTo-Json))
+[IO.File]::WriteAllText((Join-Path $target 'build-info.json'), (@{version=$version;build=[string]$buildNumber;platform='win32';arch='x64';signed=$false;failStartup=[bool]$FailStartupForTest;builtinModules=@($BuiltinModules | Select-Object -Unique)} | ConvertTo-Json))
+& $node (Join-Path $PSScriptRoot 'package-curated-modules.mjs') $version (Join-Path $outputRoot 'DreamFlutter-module-feed') --if-supported
+if ($LASTEXITCODE -ne 0) { throw 'Building the verified module feed failed' }
+if ($BundleCuratedFeed) {
+    & $node (Join-Path $PSScriptRoot 'package-curated-modules.mjs') $version (Join-Path $target 'DreamFlutter-module-feed') --if-supported
+    if ($LASTEXITCODE -ne 0) { throw 'Building the standalone offline module feed failed' }
+}
 if (Test-Path -LiteralPath (Join-Path $root 'docs/releases')) { New-Item -ItemType Directory -Force -Path (Join-Path $target 'docs') | Out-Null; Copy-Item -LiteralPath (Join-Path $root 'docs/releases') -Destination (Join-Path $target 'docs/releases') -Recurse -Force }
+Copy-Item -LiteralPath (Join-Path $root 'docs/api') -Destination (Join-Path $target 'docs/api') -Recurse -Force
+foreach ($doc in 'docs/testing/v1.3-plugin-compatibility.md', 'docs/design/plugin-frontend-adaptation.md', 'docs/architecture/module-capabilities.md', 'docs/dev-guide.md') {
+    $destination = Join-Path $target $doc
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root $doc) -Destination $destination
+}
 $flutterSdk = Split-Path -Parent (Split-Path -Parent (Get-Command flutter).Source)
 & $node --disable-warning=ExperimentalWarning (Join-Path $PSScriptRoot 'generate-third-party.mjs') $target $root $flutterSdk --offline --cache $BundledCache
 if ($LASTEXITCODE -ne 0) { throw 'Generating the third-party license manifest failed' }

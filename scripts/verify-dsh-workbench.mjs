@@ -8,12 +8,24 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
 const core = resolve(process.argv[2]);
+const { curatedReleases } = await import(pathToFileURL(join(core, "src", "dsh", "plugins", "curated-policy.ts")).href);
+const { buildInfo } = await import(pathToFileURL(join(core, "src", "update", "installation.ts")).href);
+const build = buildInfo(resolve(core, ".."));
+const hasDownload = build.platform === "win32" && build.arch === "x64" && curatedReleases.has(build.version);
 const { WebSocket } = createRequire(join(core, "package.json"))("ws");
 const root = await mkdtemp(join(tmpdir(), "df-packaged-workbench-"));
 const data = join(root, "data"), agent = join(root, "agent"), sessions = join(root, "sessions"), workspace = join(root, "workspace");
 const requests = [];
+const study = { id: "learning-assistant" };
+const title = "恢复耗时记录";
+const material = "三次服务恢复分别用了 20、30 和 40 分钟。平均恢复耗时等于总恢复时间除以恢复次数。";
+const lesson = { explanation: "90 分钟除以 3 次，平均为 30 分钟。", questions: ["总恢复耗时是多少？", "分母取多少？", "平均恢复耗时是多少？"] };
+const answers = ["90 分钟", "3 次", "30 分钟"];
+const feedback = "三题的总时长、次数和平均数均正确。";
+const studyRequests = [];
 const endpoint = createServer(async (request, response) => {
   try {
     assert.equal(request.method, "POST");
@@ -21,11 +33,19 @@ const endpoint = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString());
-    requests.push(body.messages);
+    const isStudy = JSON.stringify(body.messages).includes(material);
+    let text;
+    if (isStudy) {
+      studyRequests.push(body.messages);
+      text = JSON.stringify(JSON.stringify(body.messages).includes(answers[1]) ? { feedback } : lesson);
+    } else {
+      requests.push(body.messages);
+      text = "local reply " + requests.length;
+    }
     response.writeHead(200, { "content-type": "text/event-stream" });
     const base = { id: "local-" + requests.length, object: "chat.completion.chunk", created: 1, model: "fixture" };
     for (const choices of [
-      [{ index: 0, delta: { role: "assistant", content: "local reply " + requests.length }, finish_reason: null }],
+      [{ index: 0, delta: { role: "assistant", content: text }, finish_reason: null }],
       [{ index: 0, delta: {}, finish_reason: "stop" }],
     ]) response.write("data: " + JSON.stringify({ ...base, choices }) + "\n\n");
     response.end("data: [DONE]\n\n");
@@ -92,12 +112,19 @@ try {
   await mkdir(workspace);
   endpoint.listen(0, "127.0.0.1");
   await once(endpoint, "listening");
-  let file, sessionId, noteId;
+  let file, sessionId, noteId, studyId, researchReport;
   const note = "fixture-pinned-project-763";
-  const bundles = ["usage-dashboard", "window-shortcuts"];
+  const research = { id: "research-dossier" }, experiment = { id: "experiment-compare" };
+  const sources = [
+    { name: "基线记录.md", text: "仪器 A，压力相同。\n首次测量恢复耗时为 42 分钟。" },
+    { name: "重复实验.txt", text: "仪器 B，压力相同。\n再次测量恢复耗时为 26 分钟。" },
+  ];
+  const bundles = ["usage-dashboard", "window-shortcuts", "pomodoro", "learning-assistant", research.id];
+  if (hasDownload) bundles.push(experiment.id);
   for (const turn of [1, 2]) {
     await withCore(async (rpc, settled) => {
       if (turn === 1) {
+        if (hasDownload) await rpc("plugins.sync", { directory: resolve(process.argv[3] ?? join(core, "..", "..", "DreamFlutter-module-feed")) });
         const channel = await rpc("gateway.saveChannel", { name: "offline-smoke", api: "openai-completions",
           baseUrl: "http://127.0.0.1:" + endpoint.address().port + "/v1", keys: [{ secret: "loopback-fixture" }], models: [{ id: "fixture" }] });
         await rpc("settings.update", { defaultModel: "df-" + channel.id + "/fixture", autoTitle: false, memoryAutoExtract: false });
@@ -110,6 +137,51 @@ try {
         for (const id of bundles) await rpc("plugins.install", { id });
       } else {
         assert.ok(bundles.every(id => plugins.find(plugin => plugin.id === id).active));
+      }
+      if (turn === 1) {
+        const selection = await rpc("modules.action", { ...research, action: "import", files: sources });
+        const generated = await rpc("modules.research", { ...research, question: "两次恢复耗时有何差异？",
+          sourceIds: selection.sources.map(source => source.id), useModel: false });
+        researchReport = generated.reports[0];
+        assert.ok(researchReport.findings.length);
+        const checkedSources = new Set();
+        for (const finding of researchReport.findings) {
+          for (const citation of finding.citations) {
+            const source = await rpc("modules.action", { ...research, action: "source", reportId: researchReport.id, sourceId: citation.sourceId });
+            assert.equal(source.text, sources.find(input => input.name === source.name).text);
+            assert.equal(source.sha256, citation.sha256);
+            assert.equal(source.text.slice(citation.startOffset, citation.endOffset), citation.quote);
+            checkedSources.add(source.name);
+          }
+        }
+        assert.equal(checkedSources.size, 2);
+        if (hasDownload) {
+          const comparison = await rpc("modules.action", { ...experiment, action: "compare",
+            title: "恢复耗时对照", metric: "latency", baseline: [40, 44], candidate: [24, 28] });
+          assert.deepEqual([comparison.records[0].before, comparison.records[0].after], [42, 26]);
+        }
+        await rpc("modules.settings", { id: "pomodoro", focusMinutes: 15 });
+        const timer = await rpc("modules.action", { id: "pomodoro", action: "start", phase: "focus" });
+        assert.equal(timer.status, "running");
+        assert.equal(timer.durationMs, 15 * 60_000);
+        const added = await rpc("modules.action", { ...study, action: "add", title, content: material });
+        studyId = added.record.id;
+        const guide = await rpc("modules.learn", { ...study, recordId: studyId, action: "explain" });
+        assert.deepEqual(guide.record.questions, lesson.questions);
+        assert.equal(guide.record.explanation, lesson.explanation);
+      } else {
+        assert.deepEqual((await rpc("modules.state", research)).reports[0], researchReport);
+        await rpc("plugins.disable", research);
+        if (hasDownload) assert.equal((await rpc("modules.state", experiment)).records[0].difference, -16);
+        await rpc("plugins.enable", research);
+        assert.equal((await rpc("modules.state", research)).reports[0].id, researchReport.id);
+        const timer = await rpc("modules.state", { id: "pomodoro" });
+        assert.equal(timer.status, "running", "the module resumes its deadline after a Core restart");
+        assert.equal(timer.focusMinutes, 15);
+        assert.equal((await rpc("modules.action", { id: "pomodoro", action: "pause" })).status, "paused");
+        const graded = await rpc("modules.learn", { ...study, recordId: studyId, action: "feedback", answers });
+        assert.equal(graded.record.feedback, feedback);
+        assert.deepEqual(graded.record.answers, answers);
       }
       assert.equal((await rpc("plugins.shortcuts")).bindings[0].command, "spending.open");
       const slot = await rpc("slot.open", { cwd: workspace, sessionFile: file });
@@ -151,6 +223,12 @@ try {
   await withCore(async (rpc, settled) => {
     assert.equal((await rpc("memory.item", { id: noteId })).item.content, "项目名：" + note);
     assert.ok((await rpc("plugins.list")).plugins.filter(plugin => plugin.kind === "catalog").every(plugin => !plugin.installed));
+    await rpc("plugins.install", study);
+    const restored = await rpc("modules.action", { ...study, recordId: studyId, action: "get" });
+    assert.equal(restored.record.status, "reviewed");
+    assert.equal(restored.record.content, material);
+    assert.equal(restored.record.feedback, feedback);
+    await rpc("plugins.remove", study);
     const original = await rpc("slot.open", { cwd: workspace, sessionFile: legacyFile });
     assert.equal(original.readOnly, true);
     continuation = await rpc("sessions.continue", { sourceSlotId: original.slotId });
@@ -170,11 +248,13 @@ try {
     const backup = await waitFor(() => events.find(event => event.event === "backup.job" && event.job?.id === job.id && event.job.status !== "running"), "the continued session backup");
     assert.equal(backup.job.status, "done", backup.job.error);
     assert.ok(backup.job.result.manifest.files.some(entry => entry.path.includes("data/dsh/")));
+    assert.ok(backup.job.result.manifest.files.some(entry => entry.path.endsWith("/system-plugins.json")));
   });
   assert.equal(await readFile(legacyFile, "utf8"), legacyBytes);
   assert.equal(requests.length, 4);
+  assert.equal(studyRequests.length, 2, "only generating an explanation and feedback use a model");
   assert.match(JSON.stringify(requests[3]), /preserved old history.+continued old chat.+local reply 3/);
-  console.log("Bundled Core verified through desktop WebSocket: standard and continued legacy chats across restarts, original bytes unchanged, local catalog install/restart/remove, memory restart, native backup exported.");
+  console.log("Bundled Core verified through desktop WebSocket: standard and continued legacy chats, unchanged originals, catalog install/restart/remove, memory, timer deadline, learning records across removal and reinstall, backup including module data.");
 } finally {
   endpoint.closeAllConnections();
   if (endpoint.listening) await new Promise(resolve => endpoint.close(resolve));

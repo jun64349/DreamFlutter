@@ -11,6 +11,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fake_backend.dart';
 import 'fake_pi.dart';
 
+Future<void> _deleteSessionFixture(Directory directory) async {
+  for (var attempt = 0; ; attempt++) {
+    try {
+      await directory.delete(recursive: true);
+      return;
+    } on FileSystemException catch (error) {
+      // A refresh can still be closing its native directory enumeration.
+      if (!Platform.isWindows || error.osError?.errorCode != 32 || attempt == 5) rethrow;
+      await Future<void>.delayed(Duration(milliseconds: 10 << attempt));
+    }
+  }
+}
+
 void main() {
   late FakeBackend backend;
   late List<FakePi> pis;
@@ -36,7 +49,7 @@ void main() {
     now = DateTime(2026, 10, 27, 12);
     sessions = Directory.systemTemp.createTempSync('df_sessions_');
   });
-  tearDown(() => sessions.deleteSync(recursive: true));
+  tearDown(() => _deleteSessionFixture(sessions));
 
   group('single session', () {
     test('starts ready, loads models and moves v0.1.0 settings to the core once', () async {
