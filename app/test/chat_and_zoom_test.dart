@@ -135,7 +135,7 @@ void main() {
     await tester.tap(find.byTooltip('设置'));
     await tester.pumpAndSettle();
 
-    // 界面缩放 sits under 通用 › 高级 (1.0 prototype); searching shows it.
+    // 界面缩放 is also reachable by search from other categories.
     await tester.enterText(find.widgetWithText(TextField,'搜索设置'),'缩放');await tester.pumpAndSettle();
     expect(find.text('界面缩放'), findsOneWidget);
     await tester.tap(find.text('110%'));

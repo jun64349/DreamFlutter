@@ -10,12 +10,14 @@ import 'package:window_manager/window_manager.dart';
 
 import 'desktop_shell.dart';
 import 'state/agent_controller.dart';
+import 'state/build_version.dart';
 import 'state/file_preferences_store.dart';
 import 'state/preferences.dart';
 import 'state/installation.dart';
 import 'state/beta_edition.dart';
 import 'theme.dart';
 import 'ui/agent_scope.dart';
+import 'ui/desktop_module_views.dart';
 import 'ui/home_page.dart';
 import 'ui/notes.dart';
 import 'ui/web_surface.dart';
@@ -26,9 +28,7 @@ import 'ui/setup_wizard.dart';
 import 'ui/onboarding_tour.dart';
 import 'update_bootstrap.dart';
 
-/// Shown in the settings page.
-const appVersion = String.fromEnvironment('DREAMFLUTTER_VERSION', defaultValue: '2.0.0-preview.2');
-const appBuild = String.fromEnvironment('DREAMFLUTTER_BUILD', defaultValue: '31');
+export 'state/build_version.dart' show appVersion, appBuild;
 
 Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,7 +68,12 @@ Future<void> launchApplication(List<String> args,String dataDir,{int initialStep
   // The pre-0.3.2 %APPDATA%\com.dreamflutter preferences are not imported (user 2026-11-18).
   SharedPreferencesStorePlatform.instance = await FilePreferencesStore.open(p.join(dataDir, 'window', 'prefs.json'));
   WebSurfaces.userDataFolder = p.join(dataDir, 'webview2');
-  final controller = AgentController(preferences: await Preferences.load(),backend:CoreBackend(dataDir:dataDir),sessionStore:SessionStore(sessionsDir:SessionStore.defaultSessionsDir(dataDir)));
+  final controller = AgentController(
+    preferences: await Preferences.load(),
+    backend: CoreBackend(dataDir: dataDir),
+    sessionStore: SessionStore(sessionsDir: SessionStore.defaultSessionsDir(dataDir)),
+    registeredModuleViews: desktopModuleViews.keys.toSet(),
+  );
   final navigatorKey = GlobalKey<NavigatorState>();
   await DesktopShell(controller, confirmExit: () async {
     final context = navigatorKey.currentContext;

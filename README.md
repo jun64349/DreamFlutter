@@ -14,19 +14,19 @@
   <img alt="ui" src="https://img.shields.io/badge/UI-Flutter%20Desktop-02569B">
   <img alt="core" src="https://img.shields.io/badge/core-Node.js%2024%20%2B%20DeepSeek%20Harness-3c873a">
   <img alt="sandbox" src="https://img.shields.io/badge/sandbox-Windows%20AppContainer-6e4a9e">
-  <img alt="status" src="https://img.shields.io/badge/version-2.0.0--preview.3-ca704d">
+  <img alt="status" src="https://img.shields.io/badge/version-2.0.0--internal.clean.1-ca704d">
 </p>
 
-> DreamFlutter is a local-first AI workspace for Windows. Its Flutter desktop app runs DeepSeek Harness and Cordis on a bundled Node.js runtime. The Workbench uses folders you select, while Diejun works in its own Windows AppContainer workspace. The 2.0 preview adds a research module with citations that open saved source passages, and an experiment module for comparing repeated measurements. Model-assisted tasks use the provider you configure in DreamFlutter.
+> DreamFlutter is a local-first AI workspace for Windows. Its Flutter desktop app runs DeepSeek Harness and Cordis on a bundled Node.js runtime. The Workbench uses folders you select, while Diejun works in its own Windows AppContainer workspace. This internal distribution includes Workbench, Diejun, shared agent services, memory, and module management. Model-assisted tasks use the provider you configure in DreamFlutter.
 
 <p align="center">
   <img src="docs/design/assets/readme-workbench.jpg" width="49%" alt="工作台：在本机文件夹里整理周报">
   <img src="docs/design/assets/readme-butterfly.jpg" width="49%" alt="蝶君：按目标推进一件事">
 </p>
 
-## Windows 2.0.0-preview.3 本地交付
+## Windows 内部纯净版
 
-此工作树随应用交付本地 DeepSeek Harness。每个产品模块默认接入 Agent 循环、运行时和记忆系统，各自决定界面和侧栏。打开左侧「模块管理」可安装科研资料整理和学习助手。在科研报告中追问、回查原文，或把选定的汇总交给学习助手。[预览版说明](docs/releases/v2.0.0-preview.3.md) · [导入资料和回查原文](docs/releases/v2.0.0-preview.1.md)
+本地 DSH、Agent 运行时、记忆、工作台和蝶君随包交付。模块管理可启停内置能力。当前可安装目录为空。新套件将在这条基线上开发并验收，通过后再发 Preview 4。[模块开发指南](docs/design/plugin-frontend-adaptation.md) · [Preview 3 历史说明](docs/releases/v2.0.0-preview.3.md)
 
 ## 已发布的 1.0 预览版
 

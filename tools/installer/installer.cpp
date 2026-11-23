@@ -12,6 +12,9 @@
 #include <shlwapi.h>
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 #include <gdiplus.h>
@@ -25,6 +28,17 @@
 namespace {
 using namespace Gdiplus;
 constexpr char kMagic[8] = {'D', 'F', 'S', 'E', 'T', 'U', 'P', '1'};
+#ifdef DF_CLEAN_PLATFORM
+constexpr wchar_t kInstallFolder[] = L"DreamFlutterClean";
+constexpr wchar_t kProductName[] = L"DreamFlutter 纯净版";
+constexpr wchar_t kWindowTitle[] = L"安装 DreamFlutter 纯净版";
+constexpr char kPackManifestId[] = "<id>DreamFlutterClean</id>";
+#else
+constexpr wchar_t kInstallFolder[] = L"DreamFlutter";
+constexpr wchar_t kProductName[] = L"DreamFlutter";
+constexpr wchar_t kWindowTitle[] = L"安装 DreamFlutter";
+constexpr char kPackManifestId[] = "<id>DreamFlutter</id>";
+#endif
 constexpr int kEdit = 101, kBrowse = 102, kInstall = 103, kCancel = 104;
 // Theme colours (theme.dart, default light theme).
 constexpr COLORREF kPaper = RGB(0xF3, 0xEC, 0xDD), kCard = RGB(0xFA, 0xF6, 0xEC), kInk = RGB(0x2B, 0x26, 0x20),
@@ -47,13 +61,13 @@ Color C(COLORREF c, BYTE a = 255) { return Color(a, GetRValue(c), GetGValue(c), 
 std::wstring defaultFolder() {
   wchar_t buffer[MAX_PATH]{};
   GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, MAX_PATH);
-  return std::wstring(buffer) + L"\\DreamFlutter";
+  return std::wstring(buffer) + L"\\" + kInstallFolder;
 }
 
-// A folder the user picked becomes <folder>\DreamFlutter unless it already is one.
+// A folder the user picked becomes <folder>\<product> unless it already is one.
 std::wstring targetFor(std::wstring folder) {
   while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/')) folder.pop_back();
-  if (_wcsicmp(PathFindFileNameW(folder.c_str()), L"DreamFlutter") != 0) folder += (folder.back() == L'\\' ? L"" : L"\\") + std::wstring(L"DreamFlutter");
+  if (_wcsicmp(PathFindFileNameW(folder.c_str()), kInstallFolder) != 0) folder += (folder.back() == L'\\' ? L"" : L"\\") + std::wstring(kInstallFolder);
   return folder;
 }
 
@@ -165,11 +179,14 @@ void setBusy(bool busy) {
 
 void install() {
   const std::wstring target = text(gEdit);
-  if (target.size() < 4 || target[1] != L':' || target[2] != L'\\') { MessageBoxW(gWindow, L"请选择一个完整的文件夹路径。", L"安装 DreamFlutter", MB_ICONWARNING); return; }
-  // An existing folder must be empty or an earlier DreamFlutter installation.
-  if (PathIsDirectoryW(target.c_str()) && !PathIsDirectoryEmptyW(target.c_str()) && !PathFileExistsW((target + L"\\Update.exe").c_str())) {
-    MessageBoxW(gWindow, L"这个文件夹里已经有别的文件。请换一个空文件夹。", L"安装 DreamFlutter", MB_ICONWARNING);
-    return;
+  if (target.size() < 4 || target[1] != L':' || target[2] != L'\\') { MessageBoxW(gWindow, L"请选择一个完整的文件夹路径。", kWindowTitle, MB_ICONWARNING); return; }
+  if (PathIsDirectoryW(target.c_str()) && !PathIsDirectoryEmptyW(target.c_str())) {
+    std::ifstream manifest(std::filesystem::path(target) / L"current" / L"sq.version", std::ios::binary);
+    const std::string contents((std::istreambuf_iterator<char>(manifest)), std::istreambuf_iterator<char>());
+    if (contents.find(kPackManifestId) == std::string::npos || !PathFileExistsW((target + L"\\Update.exe").c_str())) {
+      MessageBoxW(gWindow, L"这个文件夹里已有其他软件或文件。请换一个空文件夹。", kWindowTitle, MB_ICONWARNING);
+      return;
+    }
   }
   setBusy(true);
   wchar_t temp[MAX_PATH]{};
@@ -177,7 +194,7 @@ void install() {
   const std::wstring setup = std::wstring(temp) + L"DreamFlutter-Setup-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
   if (!extract(setup)) {
     DeleteFileW(setup.c_str());
-    MessageBoxW(gWindow, L"解出安装程序失败，请确认系统盘有足够空间。", L"安装 DreamFlutter", MB_ICONERROR);
+    MessageBoxW(gWindow, L"解出安装程序失败，请确认系统盘有足够空间。", kWindowTitle, MB_ICONERROR);
     setBusy(false);
     return;
   }
@@ -193,7 +210,7 @@ void install() {
     CloseHandle(process.hProcess);
   }
   DeleteFileW(setup.c_str());
-  if (code != 0) MessageBoxW(nullptr, (L"安装没有完成（代码 " + std::to_wstring(code) + L"）。可以再运行一次安装程序。").c_str(), L"安装 DreamFlutter", MB_ICONERROR);
+  if (code != 0) MessageBoxW(nullptr, (L"安装没有完成（代码 " + std::to_wstring(code) + L"）。可以再运行一次安装程序。").c_str(), kWindowTitle, MB_ICONERROR);
   DestroyWindow(gWindow);
 }
 
@@ -234,7 +251,7 @@ void paint(HWND hwnd) {
     SelectObject(mem, gTitleFont);
     SetTextColor(mem, kInk);
     RECT title{S(kPad + 64), S(30), S(kW - kPad), S(62)};
-    DrawTextW(mem, L"DreamFlutter", -1, &title, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(mem, kProductName, -1, &title, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
     SelectObject(mem, gSmallFont);
     SetTextColor(mem, kMuted);
     RECT sub{S(kPad + 64), S(60), S(kW - kPad), S(80)};
@@ -384,7 +401,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
   wchar_t self[MAX_PATH]{};
   GetModuleFileNameW(nullptr, self, MAX_PATH);
   gSelf = self;
-  if (!readPayloadInfo()) { MessageBoxW(nullptr, L"安装程序不完整，请重新下载。", L"安装 DreamFlutter", MB_ICONERROR); return 1; }
+  if (!readPayloadInfo()) { MessageBoxW(nullptr, L"安装程序不完整，请重新下载。", kWindowTitle, MB_ICONERROR); return 1; }
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   GdiplusStartupInput gdiInput;
   ULONG_PTR gdiToken = 0;
@@ -407,7 +424,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
   RECT box{0, 0, MulDiv(kW, dpi, 96), MulDiv(kH, dpi, 96)};
   AdjustWindowRectExForDpi(&box, style, FALSE, 0, dpi);
   const int width = box.right - box.left, height = box.bottom - box.top;
-  HWND hwnd = CreateWindowExW(0, cls.lpszClassName, L"安装 DreamFlutter", style, (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
+  HWND hwnd = CreateWindowExW(0, cls.lpszClassName, kWindowTitle, style, (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
                               (GetSystemMetrics(SM_CYSCREEN) - height) / 2, width, height, nullptr, nullptr, instance, nullptr);
   // Windows 11: title bar in the page colour, rounded corners.
   const COLORREF caption = kPaper, captionText = kInk;

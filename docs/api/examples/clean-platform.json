@@ -1,0 +1,764 @@
+{
+  "version": 1,
+  "exchanges": [
+    {
+      "method": "plugins.list",
+      "params": {},
+      "result": {
+        "builtinLifecycleVersion": 1,
+        "plugins": [
+          {
+            "id": "memory",
+            "title": "记忆",
+            "description": "使用和整理梦蝶记忆。停用会保留已有记忆。",
+            "packageName": "dfMemory",
+            "source": "梦蝶内置",
+            "dshVersion": "0.2.2-rc.5",
+            "kind": "system",
+            "version": "1.0.0",
+            "installed": true,
+            "enabled": true,
+            "active": true,
+            "restartRequired": false
+          },
+          {
+            "id": "workbench",
+            "title": "工作台",
+            "description": "在工作区对话、改文件和运行命令。",
+            "packageName": "dfWorkbench",
+            "source": "梦蝶内置",
+            "dshVersion": "0.2.2-rc.5",
+            "kind": "system",
+            "version": "1.0.0",
+            "installed": true,
+            "enabled": true,
+            "active": true,
+            "restartRequired": false,
+            "module": {
+              "id": "workbench",
+              "view": "workbench"
+            },
+            "dataInterfaces": {
+              "version": 1,
+              "visibility": "module",
+              "exports": [],
+              "imports": []
+            },
+            "conversation": {
+              "version": 1,
+              "runtime": {
+                "id": "dreamflutter.dsh",
+                "version": "1.0.0"
+              },
+              "memory": "optional",
+              "memoryAvailable": true,
+              "defaultResourceId": "module"
+            }
+          },
+          {
+            "id": "butterfly",
+            "title": "蝶君",
+            "description": "交办任务，由蝶君在自己的工作区继续处理。",
+            "packageName": "dfButterfly",
+            "source": "梦蝶内置",
+            "dshVersion": "0.2.2-rc.5",
+            "kind": "system",
+            "version": "1.0.0",
+            "installed": true,
+            "enabled": true,
+            "active": true,
+            "restartRequired": false,
+            "module": {
+              "id": "butterfly",
+              "view": "butterfly"
+            },
+            "dataInterfaces": {
+              "version": 1,
+              "visibility": "module",
+              "exports": [],
+              "imports": []
+            },
+            "conversation": {
+              "version": 1,
+              "runtime": {
+                "id": "dreamflutter.dsh",
+                "version": "1.0.0"
+              },
+              "memory": "optional",
+              "memoryAvailable": true,
+              "defaultResourceId": "module"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "modules.contracts",
+      "params": {},
+      "result": {
+        "version": 1,
+        "lifecyclePhases": [
+          "not-installed",
+          "disabled",
+          "active",
+          "unavailable"
+        ],
+        "turnStates": [
+          "running",
+          "completed",
+          "cancelled",
+          "failed"
+        ],
+        "modules": [
+          {
+            "id": "workbench",
+            "version": "1.0.0",
+            "contractVersion": 1,
+            "lifecycle": {
+              "phase": "active",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false
+            },
+            "foundation": {
+              "agentLoop": {
+                "version": 1,
+                "status": "available",
+                "resource": "module",
+                "methods": [
+                  "modules.conversation.open",
+                  "modules.conversation.send",
+                  "modules.conversation.cancel"
+                ],
+                "event": "module.conversation"
+              },
+              "runtime": {
+                "version": 1,
+                "status": "available",
+                "selection": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "configuredBy": "distribution"
+              },
+              "memory": {
+                "version": 1,
+                "status": "available",
+                "dependency": "optional",
+                "methods": [
+                  "modules.conversation.memory.snapshot",
+                  "modules.conversation.memory.list",
+                  "modules.conversation.memory.remember"
+                ],
+                "snapshot": "on-turn",
+                "scopes": [
+                  "explicit-personal",
+                  "module",
+                  "resource"
+                ]
+              }
+            },
+            "interfaces": {
+              "business": {
+                "version": 1,
+                "states": [
+                  {
+                    "method": "sessions.list",
+                    "field": "[].sessionType",
+                    "values": [
+                      "ordinary",
+                      "side"
+                    ],
+                    "docs": "api/sessions.md#sessionslist"
+                  },
+                  {
+                    "method": "sessions.list",
+                    "field": "[].archived",
+                    "values": [
+                      false,
+                      true
+                    ],
+                    "docs": "api/sessions.md#sessionslist"
+                  },
+                  {
+                    "method": "slot.list",
+                    "field": "[].running",
+                    "values": [
+                      false,
+                      true
+                    ],
+                    "docs": "api/sessions.md#slotlist"
+                  },
+                  {
+                    "method": "slot.list",
+                    "field": "[].compacting",
+                    "values": [
+                      false,
+                      true
+                    ],
+                    "docs": "api/sessions.md#slotlist"
+                  },
+                  {
+                    "method": "slot.list",
+                    "field": "[].agentMode",
+                    "values": [
+                      null,
+                      "standard",
+                      "minimal"
+                    ],
+                    "docs": "api/sessions.md#slotopen"
+                  },
+                  {
+                    "method": "tasks.list",
+                    "field": "[].status",
+                    "values": [
+                      "waiting",
+                      "running",
+                      "needs_input",
+                      "done",
+                      "no_change",
+                      "failed",
+                      "interrupted"
+                    ],
+                    "docs": "api/butterfly.md#taskslist"
+                  },
+                  {
+                    "method": "runs.list",
+                    "field": "[].status",
+                    "values": [
+                      "running",
+                      "done",
+                      "failed",
+                      "aborted",
+                      "interrupted"
+                    ],
+                    "docs": "api/sessions.md#runslist"
+                  }
+                ],
+                "actions": [
+                  {
+                    "method": "slot.open",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/sessions.md#slotopen"
+                  },
+                  {
+                    "method": "slot.send",
+                    "selector": "record.type",
+                    "values": [
+                      "prompt",
+                      "steer",
+                      "follow_up",
+                      "abort"
+                    ],
+                    "docs": "api/sessions.md#slotsend"
+                  },
+                  {
+                    "method": "slot.close",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/sessions.md#slotclose"
+                  },
+                  {
+                    "method": "settings.update",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/core.md#settingsupdate"
+                  }
+                ],
+                "records": [
+                  {
+                    "method": "sessions.list",
+                    "fields": [
+                      "[].path",
+                      "[].cwd",
+                      "[].sessionId",
+                      "[].parentSession",
+                      "[].title",
+                      "[].modifiedAt",
+                      "[].pinned"
+                    ],
+                    "docs": "api/sessions.md#sessionslist"
+                  },
+                  {
+                    "method": "slot.open",
+                    "fields": [
+                      "slotId",
+                      "sessionFile",
+                      "sessionId",
+                      "model",
+                      "sandbox",
+                      "incognito",
+                      "pendingDialogs",
+                      "readOnly"
+                    ],
+                    "docs": "api/sessions.md#slotopen"
+                  },
+                  {
+                    "method": "slot.record",
+                    "fields": [
+                      "slotId",
+                      "record.type",
+                      "record"
+                    ],
+                    "docs": "api/events.md#slotrecord"
+                  },
+                  {
+                    "method": "tasks.list",
+                    "fields": [
+                      "[].id",
+                      "[].sessionFile",
+                      "[].currentStep",
+                      "[].result",
+                      "[].error"
+                    ],
+                    "docs": "api/butterfly.md#taskslist"
+                  },
+                  {
+                    "method": "runs.list",
+                    "fields": [
+                      "[].id",
+                      "[].taskId",
+                      "[].sessionFile",
+                      "[].startedAt",
+                      "[].endedAt",
+                      "[].error"
+                    ],
+                    "docs": "api/sessions.md#runslist"
+                  },
+                  {
+                    "method": "settings.get",
+                    "fields": [
+                      "defaultModel",
+                      "agentMode",
+                      "approvalMode"
+                    ],
+                    "docs": "api/core.md#settingsget"
+                  }
+                ],
+                "docs": [
+                  "api/sessions.md#slotopen",
+                  "api/events.md#slotrecord",
+                  "api/butterfly.md#taskslist"
+                ],
+                "status": "available"
+              },
+              "state": {
+                "status": "available",
+                "methods": [
+                  "sessions.list",
+                  "slot.list"
+                ]
+              },
+              "commands": {
+                "status": "available",
+                "methods": [
+                  "slot.open",
+                  "slot.send",
+                  "slot.close"
+                ]
+              },
+              "settings": {
+                "status": "available",
+                "methods": [
+                  "settings.get",
+                  "settings.update"
+                ]
+              },
+              "tasks": {
+                "status": "available",
+                "methods": [
+                  "tasks.list",
+                  "runs.list"
+                ]
+              },
+              "recovery": {
+                "status": "reserved",
+                "methods": []
+              },
+              "events": {
+                "host": [
+                  "plugins.changed"
+                ],
+                "status": "available",
+                "names": [
+                  "module.conversation",
+                  "slot.changed",
+                  "slot.record",
+                  "run.finished",
+                  "tasks.changed",
+                  "settings.changed"
+                ]
+              },
+              "navigation": {
+                "status": "available",
+                "view": "workbench",
+                "sidebar": "module",
+                "settings": null
+              },
+              "data": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "links": {
+                "status": "reserved",
+                "methods": [
+                  "modules.links.preview",
+                  "modules.links.apply"
+                ]
+              }
+            }
+          },
+          {
+            "id": "butterfly",
+            "version": "1.0.0",
+            "contractVersion": 1,
+            "lifecycle": {
+              "phase": "active",
+              "installed": true,
+              "enabled": true,
+              "active": true,
+              "restartRequired": false
+            },
+            "foundation": {
+              "agentLoop": {
+                "version": 1,
+                "status": "available",
+                "resource": "module",
+                "methods": [
+                  "modules.conversation.open",
+                  "modules.conversation.send",
+                  "modules.conversation.cancel"
+                ],
+                "event": "module.conversation"
+              },
+              "runtime": {
+                "version": 1,
+                "status": "available",
+                "selection": {
+                  "id": "dreamflutter.dsh",
+                  "version": "1.0.0"
+                },
+                "configuredBy": "distribution"
+              },
+              "memory": {
+                "version": 1,
+                "status": "available",
+                "dependency": "optional",
+                "methods": [
+                  "modules.conversation.memory.snapshot",
+                  "modules.conversation.memory.list",
+                  "modules.conversation.memory.remember"
+                ],
+                "snapshot": "on-turn",
+                "scopes": [
+                  "explicit-personal",
+                  "module",
+                  "resource"
+                ]
+              }
+            },
+            "interfaces": {
+              "business": {
+                "version": 1,
+                "states": [
+                  {
+                    "method": "butterfly.chat.tasks",
+                    "field": "[].status",
+                    "values": [
+                      "draft",
+                      "queued",
+                      "running",
+                      "reviewing",
+                      "waiting_dependency",
+                      "waiting_user",
+                      "paused",
+                      "blocked",
+                      "completed",
+                      "failed",
+                      "cancelled",
+                      "uncertain"
+                    ],
+                    "docs": "api/butterfly.md#butterflychattasks"
+                  },
+                  {
+                    "method": "butterfly.chat.tasks",
+                    "field": "[].delivery.state",
+                    "values": [
+                      "planned",
+                      "running",
+                      "completed",
+                      "failed",
+                      "uncertain"
+                    ],
+                    "docs": "api/butterfly.md#butterflychattasks"
+                  },
+                  {
+                    "method": "butterfly.tasks",
+                    "field": "[].status",
+                    "values": [
+                      "in_progress",
+                      "waiting",
+                      "completed",
+                      "failed"
+                    ],
+                    "docs": "api/butterfly.md#butterflytasks"
+                  },
+                  {
+                    "method": "butterfly.tasks",
+                    "field": "[].intent.state",
+                    "values": [
+                      "waiting",
+                      "needs_input",
+                      "starting"
+                    ],
+                    "docs": "api/butterfly.md#butterflytasks"
+                  },
+                  {
+                    "method": "butterfly.prepare",
+                    "field": "state",
+                    "values": [
+                      "waiting",
+                      "needs_input"
+                    ],
+                    "docs": "api/butterfly.md#butterflyprepare"
+                  }
+                ],
+                "actions": [
+                  {
+                    "method": "slot.open",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/sessions.md#slotopen"
+                  },
+                  {
+                    "method": "slot.send",
+                    "selector": "record.type",
+                    "values": [
+                      "prompt",
+                      "steer",
+                      "follow_up",
+                      "abort"
+                    ],
+                    "docs": "api/sessions.md#slotsend"
+                  },
+                  {
+                    "method": "goals.control",
+                    "selector": "action",
+                    "values": [
+                      "pause",
+                      "stop_run",
+                      "cancel",
+                      "resume",
+                      "emergency",
+                      "clear_emergency"
+                    ],
+                    "docs": "api/goals-schedules.md#goalscontrol"
+                  },
+                  {
+                    "method": "butterfly.import",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflyimport"
+                  },
+                  {
+                    "method": "butterfly.handOff",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflyhandoff"
+                  },
+                  {
+                    "method": "butterfly.prepare",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflyprepare"
+                  },
+                  {
+                    "method": "butterfly.start",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflystart"
+                  },
+                  {
+                    "method": "butterfly.answer",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflyanswer"
+                  },
+                  {
+                    "method": "butterfly.cancel",
+                    "selector": null,
+                    "values": [],
+                    "docs": "api/butterfly.md#butterflycancel"
+                  },
+                  {
+                    "method": "butterfly.resolveRecovery",
+                    "selector": "outcome",
+                    "values": [
+                      "completed",
+                      "not_executed"
+                    ],
+                    "docs": "api/butterfly.md#butterflyresolverecovery"
+                  }
+                ],
+                "records": [
+                  {
+                    "method": "butterfly.info",
+                    "fields": [
+                      "home",
+                      "distro",
+                      "inbox",
+                      "outbox",
+                      "workspaceDir"
+                    ],
+                    "docs": "api/butterfly.md#butterflyinfo"
+                  },
+                  {
+                    "method": "butterfly.outbox",
+                    "fields": [
+                      "[].name",
+                      "[].path",
+                      "[].size",
+                      "[].modifiedAt"
+                    ],
+                    "docs": "api/butterfly.md#butterflyoutbox"
+                  },
+                  {
+                    "method": "butterfly.chat.tasks",
+                    "fields": [
+                      "[].goalId",
+                      "[].title",
+                      "[].plan",
+                      "[].reason",
+                      "[].inputs",
+                      "[].deliverables",
+                      "[].delivery"
+                    ],
+                    "docs": "api/butterfly.md#butterflychattasks"
+                  },
+                  {
+                    "method": "butterfly.chat.artifact",
+                    "fields": [
+                      "name",
+                      "path",
+                      "size"
+                    ],
+                    "docs": "api/butterfly.md#butterflychatartifact"
+                  },
+                  {
+                    "method": "butterfly.tasks",
+                    "fields": [
+                      "[].id",
+                      "[].sessionFile",
+                      "[].progress",
+                      "[].delivery",
+                      "[].intent"
+                    ],
+                    "docs": "api/butterfly.md#butterflytasks"
+                  },
+                  {
+                    "method": "butterfly.recovery",
+                    "fields": [
+                      "items[].id",
+                      "items[].runId",
+                      "items[].taskId",
+                      "items[].sessionFile",
+                      "items[].tool",
+                      "items[].action",
+                      "items[].reason"
+                    ],
+                    "docs": "api/butterfly.md#butterflyrecovery"
+                  }
+                ],
+                "docs": [
+                  "api/butterfly.md#butterflychattasks",
+                  "api/butterfly.md#停用与恢复",
+                  "api/goals-schedules.md#goalscontrol"
+                ],
+                "status": "available"
+              },
+              "state": {
+                "status": "available",
+                "methods": [
+                  "butterfly.info",
+                  "butterfly.outbox"
+                ]
+              },
+              "commands": {
+                "status": "available",
+                "methods": [
+                  "slot.open",
+                  "slot.send",
+                  "butterfly.import",
+                  "butterfly.handOff",
+                  "butterfly.prepare",
+                  "butterfly.start",
+                  "butterfly.answer",
+                  "butterfly.cancel"
+                ]
+              },
+              "settings": {
+                "status": "reserved",
+                "methods": []
+              },
+              "tasks": {
+                "status": "available",
+                "methods": [
+                  "butterfly.chat.tasks",
+                  "butterfly.chat.artifact",
+                  "goals.control",
+                  "butterfly.tasks"
+                ]
+              },
+              "recovery": {
+                "status": "available",
+                "methods": [
+                  "butterfly.recovery",
+                  "butterfly.resolveRecovery"
+                ]
+              },
+              "events": {
+                "host": [
+                  "plugins.changed"
+                ],
+                "status": "available",
+                "names": [
+                  "module.conversation",
+                  "slot.changed",
+                  "slot.record",
+                  "butterfly.outbox",
+                  "butterfly.delivery",
+                  "butterfly.prepared",
+                  "butterfly.recovery.changed",
+                  "tasks.changed"
+                ]
+              },
+              "navigation": {
+                "status": "available",
+                "view": "butterfly",
+                "sidebar": "module",
+                "settings": null
+              },
+              "data": {
+                "version": 1,
+                "visibility": "module",
+                "exports": [],
+                "imports": []
+              },
+              "links": {
+                "status": "reserved",
+                "methods": [
+                  "modules.links.preview",
+                  "modules.links.apply"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # DreamFlutter 开发交接
 
+**Windows 内部纯净版 `2.0.0-internal.clean.1+33`** 从 Preview 3 单独开分支。本地构建在 `dist/clean-platform-local/`。产品入口为工作台、蝶君，可安装目录为空。设置导航已按「一般、模块、更多」分组。下一里程碑是选定并实测首个完整套件，通过后再制作 Preview 4。[模块管理接口](api/module-management-ui.md) · [窗口接入指南](design/plugin-frontend-adaptation.md)
+
+本机交付位置为 `dist/clean-platform-local/Velopack/`，实测回执在同级的 `verification/`。最终安装、首次设置、模块管理、重开会话及记忆、卸载均已实测。工作台和蝶君的实窗对话用本机测试模型，蝶君使用 Windows AppContainer。验证旧档案时，先在 Preview 3 安装全部六个演示，再用新后台续接工作台，并用 Preview 3 重新打开保存的科研报告。用户正在运行的原安装与资料目录独立保留。
+
+### 此前版本
+
 **Windows 2.0.0-preview.3+32**　每个产品模块默认继承 Agent 循环、运行时、记忆与快照。研发从[统一模块接口](api/module-interfaces.md)和[模块会话](api/module-conversations.md)开始。科研报告可连续追问、按引用返回原文，或预览后交给学习助手。预装模块可在设置停用、恢复，并可在开发者发行组合中独立移除。见[使用说明](releases/v2.0.0-preview.3.md)。
 
 本机预览版 2.0.0-preview.2+31 的[安装程序](../dist/v2.0.0-preview.2/Velopack/DreamFlutter-Installer.exe)、[免安装 ZIP](../dist/v2.0.0-preview.2/Velopack/DreamFlutter-win-x64-Portable.zip)和[Windows 验收记录](../dist/v2.0.0-preview.2/verification/验收结果.md)可用于前端联调。

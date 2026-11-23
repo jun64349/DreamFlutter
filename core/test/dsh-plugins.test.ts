@@ -128,114 +128,30 @@ test("memory enablement changes on restart while the same conversation and saved
 	}
 });
 
-test("the bundled usage plugin mounts official session stats and reconciles with the request ledger", { timeout: 60_000 }, async t => {
+test("the core request ledger records a workbench turn without a bundled projection", async t => {
 	const api = await startContractHarness(t, { dshWorkbench: true });
-	const id = "usage-dashboard";
-	assert.equal((await plugin(api, id)).installed, false);
-	await expectRpcError(api.call("plugins.usage"), "unavailable");
-	await expectRpcError(api.call("plugins.install", { id: "@deepseek-ai/dsh-time-context" }), "not_found");
-	await expectRpcError(api.call("plugins.install", { id: "../usage-dashboard" }), "not_found");
-	await api.call("slot.open", { slotId: "usage", cwd: api.workspace, agentMode: "minimal" });
-	await turn(api, "usage", "计入账本");
-	const session = api.core.slot("usage").nativeSession!;
-	assert.ok(session);
-	assert.equal(api.core.cordis.sessionProjections.snapshot(session, ["sessionStats"]).values.sessionStats, undefined);
-
-	const installed = await plugin(api, id, "install");
-	assert.equal(installed.version, "1.0.0");
-	assert.equal(installed.active, true);
-	const dashboard = await api.call<{
-		since: number; until: number; timeZone: string;
-		days: { date: string; requests: number; input: number; output: number; amounts: Record<string, number> }[];
-		session: { turns: number; steps: number };
-	}>("plugins.usage", { slotId: "usage" });
-	assert.equal(dashboard.days.length, 7);
-	assert.equal(dashboard.days[0]!.requests, 0);
-	assert.ok(dashboard.days.at(-1)!.input > 0);
-	assert.ok(dashboard.days.at(-1)!.output > 0);
-	const { since, until, timeZone } = dashboard;
-	const ledger = await api.call<{ rows: { requests: number; input: number; output: number; amounts: Record<string, number> }[] }>(
-		"ledger.summary", { since, until, timeZone, period: "day", groupBy: "all" });
-	assert.equal(dashboard.days.at(-1)!.requests, ledger.rows.at(-1)!.requests);
-	assert.equal(dashboard.days.at(-1)!.input, ledger.rows.at(-1)!.input);
-	assert.equal(dashboard.days.at(-1)!.output, ledger.rows.at(-1)!.output);
-	assert.deepEqual(dashboard.days.at(-1)!.amounts, ledger.rows.at(-1)!.amounts);
-	assert.equal(dashboard.session.turns, 1);
-	assert.equal(dashboard.session.steps, 1);
-	assert.deepEqual(dashboard.session, api.core.cordis.sessionProjections.snapshot(session, ["sessionStats"]).values.sessionStats);
-
-	const disabled = await plugin(api, id, "disable");
-	assert.equal(disabled.installed, true);
-	assert.equal(disabled.active, false);
-	await expectRpcError(api.call("plugins.usage"), "unavailable");
-	assert.equal(api.core.cordis.sessionProjections.snapshot(session, ["sessionStats"]).values.sessionStats, undefined);
-	await turn(api, "usage", "停用时继续对话");
-	assert.equal((await plugin(api, id, "enable")).active, true);
-	const current = await api.call<typeof dashboard>("plugins.usage", { slotId: "usage" });
-	assert.equal(current.session.turns, 2);
-	assert.equal(current.days.at(-1)!.requests, dashboard.days.at(-1)!.requests + 1);
-	await api.call("sessions.list");
-	await api.call("ledger.importHistory");
-	assert.deepEqual((await api.call<typeof dashboard>("plugins.usage")).days, current.days);
-	assert.equal((await plugin(api, id, "remove")).installed, false);
-	await expectRpcError(api.call("plugins.usage"), "unavailable");
-	assert.equal(api.core.cordis.sessionProjections.snapshot(session, ["sessionStats"]).values.sessionStats, undefined);
+	const { sessionId } = await api.call<SlotInfo>("slot.open", { slotId: "ledger", cwd: api.workspace, agentMode: "minimal" });
+	await turn(api, "ledger", "计入账本");
+	const entries = api.core.ledger!.entries().filter(entry => entry.session_id === sessionId);
+	assert.equal(entries.length, 1);
+	assert.ok((entries[0]!.input ?? 0) > 0);
+	assert.ok((entries[0]!.output ?? 0) > 0);
 });
 
-test("the window shortcut bundle persists installs, disablement and removal without duplicate effects", { timeout: 60_000 }, async t => {
-	const first = await startContractHarness(t);
-	const peer = await first.connect();
-	const id = "window-shortcuts";
-	const bindings = { bindings: [{ command: "spending.open", key: "KeyU", control: true, shift: true }] };
-	assert.deepEqual(await first.call("plugins.shortcuts"), { bindings: [] });
-	const options = { id };
-	const attempt = peer.events.length;
-	await Promise.all([first.call("plugins.install", options), peer.call("plugins.install", options)]);
-	await peer.waitForEvent("plugins.changed", e => e.id === id, attempt);
-	assert.equal(peer.events.slice(attempt).filter(event => event.event === "plugins.changed").length, 1);
-	assert.deepEqual(await first.call("plugins.shortcuts"), bindings);
-	await Promise.all([first.close(), peer.close()]);
-	await first.core.shutdown();
-
-	const second = await startContractHarness(t, {}, first.dir);
-	assert.deepEqual(await second.call("plugins.shortcuts"), bindings);
-	assert.equal((await plugin(second, id, "disable")).active, false);
-	assert.deepEqual(await second.call("plugins.shortcuts"), { bindings: [] });
-	assert.equal((await plugin(second, id, "install")).enabled, false);
-	await second.close();
-	await second.core.shutdown();
-
-	const third = await startContractHarness(t, {}, first.dir);
-	assert.equal((await plugin(third, id)).installed, true);
-	assert.deepEqual(await third.call("plugins.shortcuts"), { bindings: [] });
-	assert.equal((await plugin(third, id, "enable")).active, true);
-	assert.deepEqual(await third.call("plugins.shortcuts"), bindings);
-	assert.equal((await plugin(third, id, "remove")).installed, false);
-	assert.deepEqual(await third.call("plugins.shortcuts"), { bindings: [] });
-	assert.equal((await plugin(third, id, "install")).active, true);
-	assert.deepEqual(await third.call("plugins.shortcuts"), bindings);
-	await third.close();
-	await third.core.shutdown();
-});
-
-test("a failed plugin profile write rolls back install and preserves an active plugin on failed removal", async t => {
+test("failed settings writes preserve active and enabled state for a built-in product", async t => {
 	const api = await startContractHarness(t);
-	const id = "window-shortcuts";
-	const options = { id };
+	const id = "workbench";
 	const failedWrite = join(api.core.paths.dataDir, `system-plugins.json.${process.pid}.tmp`);
 	const before = api.events.length;
 	await mkdir(failedWrite);
-	await expectRpcError(api.call("plugins.install", options), "unavailable");
-	assert.equal((await plugin(api, id)).installed, false);
-	assert.deepEqual(await api.call("plugins.shortcuts"), { bindings: [] });
-	assert.equal(api.events.slice(before).some(event => event.event === "plugins.changed"), false);
-	await rmdir(failedWrite);
-	assert.equal((await plugin(api, id, "install")).active, true);
-
-	await mkdir(failedWrite);
-	await expectRpcError(api.call("plugins.remove", options), "unavailable");
-	assert.equal((await plugin(api, id)).active, true);
-	assert.ok(api.core.cordis.get("dfWindowShortcuts")?.length);
-	await rmdir(failedWrite);
-	assert.equal((await plugin(api, id, "remove")).active, false);
+	try {
+		await expectRpcError(api.call("plugins.disable", { id }), "unavailable");
+		const row = await plugin(api, id);
+		assert.equal(row.enabled, true);
+		assert.equal(row.active, true);
+		assert.equal(api.events.slice(before).some(event => event.event === "plugins.changed"), false);
+	} finally { await rmdir(failedWrite); }
+	const disabled = await plugin(api, id, "disable");
+	assert.equal(disabled.enabled, false);
+	assert.equal(disabled.active, false);
 });

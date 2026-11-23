@@ -41,7 +41,6 @@ function selectOfficial(dependencies, version) {
   }
 }
 
-const packagePath = (stage, id) => join(stage, "src", "dsh", "plugins", "packages", id, "package.json");
 const isDshPackage = path => /(?:^|\/)node_modules\/@deepseek-ai\/dsh-/.test(path);
 
 async function stageCore(stage, source, version) {
@@ -59,14 +58,6 @@ async function stageCore(stage, source, version) {
     lock.packages[""].dependencies = manifest.dependencies;
     lock.packages[""].devDependencies = manifest.devDependencies;
     await writeJson(before, lock);
-    for (const id of ["usage-dashboard", "window-shortcuts", "research-dossier"]) {
-      const path = packagePath(stage, id);
-      const plugin = await readJson(path);
-      assert.equal(plugin.engines.dsh, current);
-      plugin.engines.dsh = version;
-      selectOfficial(plugin.peerDependencies, version);
-      await writeJson(path, plugin);
-    }
     await run([resolve(npm), "install", "--package-lock-only", "--strict-peer-deps", "--ignore-scripts", "--no-audit", "--no-fund"], stage);
   }
   await run([resolve(npm), "ci", "--strict-peer-deps", "--ignore-scripts", "--no-audit", "--no-fund"], stage);
@@ -105,14 +96,6 @@ try {
     "--disable-warning=ExperimentalWarning", "test/dsh-upstream-rehearsal.ts", phase, version, data, proof,
   ], stage, env);
   await exercise(old, "seed", previous);
-  const catalogUsage = packagePath(next, "usage-dashboard");
-  const correctManifest = await readFile(catalogUsage);
-  try {
-    await cp(packagePath(old, "usage-dashboard"), catalogUsage);
-    await exercise(next, "reject-old-bundle", current);
-  } finally {
-    await writeFile(catalogUsage, correctManifest);
-  }
   await exercise(next, "upgrade", current);
   await exercise(old, "rollback", previous);
   await exercise(next, "reopen", current);

@@ -1,8 +1,10 @@
 # DreamFlutter：给 Agent 的项目规矩
 
+本地分支 `codex/clean-platform` 以 `v2.0.0-preview.3` 为基线。内部纯净版只装配工作台、蝶君、Agent、记忆和模块管理。开发下一个套件前读[开发指南](docs/design/plugin-frontend-adaptation.md)。以下为历次版本记录。
+
 文档总目录在 [docs/README.md](docs/README.md)。开工前先读 [docs/NEW-AGENT-START.md](docs/NEW-AGENT-START.md)（接手须知：用户、规矩、方向、环境）、[docs/HANDOFF.md](docs/HANDOFF.md) 最上面的当前状态和 [docs/dev-guide.md](docs/dev-guide.md)。界面以 [docs/design/v1-redesign-spec.md](docs/design/v1-redesign-spec.md) 和原型 [docs/design/prototype/v1-redesign.html](docs/design/prototype/v1-redesign.html) 为准（2026-11-14 用户要求整体 UI 重做；概念、流程、用词仍看 [docs/design/interaction-design.md](docs/design/interaction-design.md)）。跟用户说话一律用平实的中文。
 
-## 当前工作树 · Windows 2.0.0-preview.3
+## 历史基线 · Windows 2.0.0-preview.3
 
 所有产品模块默认具备 Agent 循环、可按模块替换的运行时、记忆管理及快照。做模块或调整契约，先读[统一模块接口与联动规范](docs/api/module-interfaces.md)。各模块保留完整的接口分类，标注已实现、条件可用和预留项；公开数据由两端声明格式与版本。窗口和后台使用相同的稳定 ID、状态与数据归属。
 

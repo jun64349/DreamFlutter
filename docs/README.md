@@ -1,5 +1,7 @@
 # DreamFlutter 文档总目录
 
+当前 Windows 分支为 Preview 3 派生的内部纯净版。[当前交接](HANDOFF.md) · [窗口与设置接入规范](design/plugin-frontend-adaptation.md) · [模块管理实测报文](api/examples/clean-platform.json)
+
 按「要做什么」找：接手开发先看第一组；查某个功能怎么设计、怎么调用看第二、三组；查以前为什么这么定看最后几组。
 
 ## 1. 接手与当前状态（先读）

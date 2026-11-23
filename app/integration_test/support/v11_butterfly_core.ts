@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
@@ -18,6 +18,11 @@ const workspace = join(root, "workbench");
 const agentDir = join(root, "agent");
 const sessionDir = join(root, "sessions");
 for (const dir of [workspace, agentDir, sessionDir]) await mkdir(dir);
+const dataDir = join(root, "data");
+if (process.argv[3]) {
+	await mkdir(dataDir);
+	await copyFile(join(process.argv[3], "data", "system-plugins.json"), join(dataDir, "system-plugins.json"));
+}
 const faux = piAi.createFauxCore({ provider: "faux", models: [{ id: "faux-1", contextWindow: 200_000, maxTokens: 8192 }] });
 const runtime = await ModelRuntime.create({ authPath: join(agentDir, "auth.json"), modelsPath: null, refreshOnCreate: false });
 runtime.registerProvider("faux", {
@@ -25,7 +30,7 @@ runtime.registerProvider("faux", {
 	models: [{ id: "faux-1", name: "Local fixture", input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 		reasoning: false, contextWindow: 200_000, maxTokens: 8192 }],
 });
-const core = buildCore({ paths: corePaths(join(root, "data")), agentDir, sessionDir, dshWorkbench: true, log: new Logger(),
+const core = buildCore({ paths: corePaths(dataDir), agentDir, sessionDir, dshWorkbench: true, log: new Logger(),
 	notifier: new RecordingNotifier(), piMigration: { automatic: false }, modelRuntime: () => runtime,
 	gatewayTransport: () => { throw new Error("Windows window fixture prohibits remote model requests"); },
 });
@@ -65,14 +70,22 @@ try {
 	server = await startServer(core, { port: 0, token });
 	let kind = "idle";
 	let target = "";
+	let lastPrompt = "";
 	const artifactRequests: unknown[] = [];
 	const call = core.call.bind(core);
 	core.call = (method: string, params: Record<string, unknown>, client: unknown) => {
 		if (method === "butterfly.chat.artifact") artifactRequests.push(params.name);
 		return call(method, params, client);
 	};
-	core.register("test.inspect", () => ({ kind, target, artifactRequests, goals: core.db.all("SELECT id,status FROM goals"),
+	core.register("test.inspect", () => ({ kind, target, lastPrompt, artifactRequests, goals: core.db.all("SELECT id,status FROM goals"),
 		receipts: core.db.all("SELECT status,substr(error,1,300) AS error FROM runs") }));
+	core.register("test.reply", ({ text }) => {
+		faux.setResponses([(context: { messages: unknown[] }) => {
+			lastPrompt = JSON.stringify(context.messages.at(-1) ?? null);
+			return piAi.fauxAssistantMessage(String(text));
+		}]);
+		return {};
+	});
 	core.register("test.job", (params: { kind: string }) => {
 		kind = params.kind;
 		assert(kind === "research" || kind === "compatibility");

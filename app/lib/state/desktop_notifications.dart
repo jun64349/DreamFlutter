@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:local_notifier/local_notifier.dart';
 import 'package:pi_rpc/pi_rpc.dart';
+import 'build_version.dart';
 
 /// Receives only the four authoritative events; no UI timer infers completion.
 class DesktopNotifications {
@@ -9,7 +10,11 @@ class DesktopNotifications {
   final _seen=<String>{};
   final _active=<String,LocalNotification>{};
   bool _ready=false;
-  Future<void> init()async{await localNotifier.setup(appName:'DreamFlutter',shortcutPolicy:ShortcutPolicy.requireCreate);_ready=true;}
+  Future<void> init() async {
+    final appName = isCleanPlatformVersion(appVersion) ? 'DreamFlutterClean' : 'DreamFlutter';
+    await localNotifier.setup(appName: appName, shortcutPolicy: ShortcutPolicy.requireCreate);
+    _ready = true;
+  }
   Future<void> receive(Json event)async{
     if(!const {'butterfly.done','butterfly.waiting','workbench.approval','workbench.done'}.contains(event['kind']))return;
     final id=event['id'] as String?;if(id==null||_seen.contains(id))return;

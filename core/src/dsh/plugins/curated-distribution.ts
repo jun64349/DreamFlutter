@@ -5,9 +5,7 @@ import { RpcError } from "../../core.ts";
 import { APP_ROOT, BETA_EDITION } from "../../paths.ts";
 import { buildInfo } from "../../update/installation.ts";
 import { limitedText, localSource, request, UpdateError } from "../../update/release.ts";
-import {
-	curatedFeedDirectory, curatedModuleId, curatedReleases, curatedResources, type CuratedResource,
-} from "./curated-policy.ts";
+import { curatedFeedDirectory, type CuratedModulePolicy, type CuratedResource } from "./curated-policy.ts";
 
 const REPOSITORY = "jun64349/DreamFlutter";
 const NETWORK_TIMEOUT = 10_000;
@@ -54,7 +52,11 @@ async function readLocal(path: string, resource: CuratedResource): Promise<strin
 	} finally { await handle.close(); }
 }
 
+export interface CuratedDistributionOptions { appRoot?: string; testSource?: string; }
+
 export class CuratedDistribution {
+	readonly id: string;
+	private readonly policy: CuratedModulePolicy;
 	readonly enabled: boolean;
 	private readonly appRoot: string;
 	private readonly testSource: string | undefined;
@@ -62,23 +64,23 @@ export class CuratedDistribution {
 	private readonly offers = new Map<string, Offer>();
 	private readonly controller = new AbortController();
 
-	constructor(options: { appRoot?: string; testSource?: string } = {}) {
+	constructor(policy: CuratedModulePolicy, options: CuratedDistributionOptions = {}) {
+		this.policy = policy;
+		this.id = policy.moduleId;
 		this.appRoot = options.appRoot ?? APP_ROOT;
 		this.testSource = localSource(options.testSource);
 		const build = buildInfo(this.appRoot);
 		this.buildVersion = build.version;
-		this.enabled = build.platform === "win32" && build.arch === "x64" && curatedReleases.has(build.version);
+		this.enabled = build.platform === "win32" && build.arch === "x64" && this.policy.releases.has(build.version);
 	}
 
-	isCurated(id: string): boolean { return id === curatedModuleId && this.enabled; }
-
-	available(id: string): string | null {
-		return this.isCurated(id) ? this.latest()?.resource.version ?? null : null;
+	available(): string | null {
+		return this.enabled ? this.latest()?.resource.version ?? null : null;
 	}
 
-	read(id: string, installed?: InstalledResource): unknown {
-		if (!this.isCurated(id)) return undefined;
-		const resource = curatedResources.find(item => item.version === installed?.version);
+	read(installed?: InstalledResource): unknown {
+		if (!this.enabled) throw new RpcError("unavailable", "这个发行版没有可用的模块资源。");
+		const resource = this.policy.resources.find(item => item.version === installed?.version);
 		if (!resource || !installed || typeof installed.content !== "string" || installed.content.length > resource.bytes) {
 			throw new RpcError("unavailable", "需要重新安装这个模块的资源。");
 		}
@@ -102,7 +104,7 @@ export class CuratedDistribution {
 			join(this.appRoot, curatedFeedDirectory),
 		];
 		for (const root of roots) {
-			for (const resource of curatedResources) {
+			for (const resource of this.policy.resources) {
 				const path = join(root, resource.file);
 				const entry = await lstat(path).catch(() => undefined);
 				if (entry?.isFile()) add(resource, path);
@@ -110,12 +112,12 @@ export class CuratedDistribution {
 		}
 		if (directory && !next.size) throw new RpcError("not_found", "这个目录没有当前版本可用的模块文件。");
 
-		const localNewest = [...curatedResources].reverse().find(resource => next.has(resource.version));
+		const localNewest = [...this.policy.resources].reverse().find(resource => next.has(resource.version));
 		let failed: unknown;
 		if (!directory && !BETA_EDITION) {
-			const releases = [...curatedReleases.entries()].filter(([release, resource]) =>
+			const releases = [...this.policy.releases.entries()].filter(([release, resource]) =>
 				(!release.includes("-preview.") || release === this.buildVersion) &&
-				(!localNewest || curatedResources.indexOf(resource) > curatedResources.indexOf(localNewest)));
+				(!localNewest || this.policy.resources.indexOf(resource) > this.policy.resources.indexOf(localNewest)));
 			const outcomes = await Promise.allSettled(releases.map(async ([release, resource]) => {
 				const url = await this.checkRelease(release, resource, this.networkSignal());
 				return { url, resource };
@@ -132,15 +134,15 @@ export class CuratedDistribution {
 		if (failed && !next.size) throw new RpcError("unavailable", "无法同步模块目录，请检查网络或选择本地发行目录后重试。");
 		this.offers.clear();
 		for (const [version, offer] of next) this.offers.set(version, offer);
-		return { availableVersion: this.available(curatedModuleId) };
+		return { availableVersion: this.available() };
 	}
 
-	async download(id: string, installedVersion?: string): Promise<InstalledResource> {
-		if (!this.isCurated(id)) throw new RpcError("not_found", "实测目录中没有这个模块。");
+	async download(installedVersion?: string): Promise<InstalledResource> {
+		if (!this.enabled) throw new RpcError("unavailable", "这个发行版没有可用的模块资源。");
 		const offer = this.latest();
 		if (!offer) throw new RpcError("unavailable", "请先同步模块目录。");
-		const installedIndex = curatedResources.findIndex(resource => resource.version === installedVersion);
-		if (installedIndex > curatedResources.indexOf(offer.resource)) {
+		const installedIndex = this.policy.resources.findIndex(resource => resource.version === installedVersion);
+		if (installedIndex > this.policy.resources.indexOf(offer.resource)) {
 			throw new RpcError("conflict", "当前目录的资源版本较旧。");
 		}
 		let failure: unknown;
@@ -184,7 +186,11 @@ export class CuratedDistribution {
 	stop(): void { this.controller.abort(); }
 
 	private latest(): Offer | undefined {
-		return this.offers.get(curatedResources[1].version) ?? this.offers.get(curatedResources[0].version);
+		for (const resource of this.policy.resources.toReversed()) {
+			const offer = this.offers.get(resource.version);
+			if (offer) return offer;
+		}
+		return undefined;
 	}
 
 	private networkSignal(): AbortSignal {

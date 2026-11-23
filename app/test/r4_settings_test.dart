@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dreamflutter/theme.dart';
 import 'package:dreamflutter/ui/agent_scope.dart';
 import 'package:dreamflutter/ui/home_page.dart';
@@ -37,7 +39,7 @@ void main() {
     expect(f.backend.callsTo('settings.update').last, {'memoryEnabled': false, 'memoryAutoExtract': false});
   });
 
-  testWidgets('settings overlay has eleven pages, real theme cards and a narrow layout', (t) async {
+  testWidgets('settings use the same three sections in both layouts and preserve editable theme cards', (t) async {
     final f = (await t.runAsync(T87Fixture.create))!;
     addTearDown(() async { await t.pumpWidget(const SizedBox()); await t.runAsync(f.dispose); await t.binding.setSurfaceSize(null); });
     await t.binding.setSurfaceSize(const Size(1500, 920));
@@ -47,7 +49,20 @@ void main() {
     await t.pump(const Duration(milliseconds: 200));
     expect(find.byType(ShellOverlay), findsOneWidget);
     expect(t.getSize(find.byType(SettingsPage)), const Size(1080, 780));
-    const names = ['通用', '蝶君', '记忆', '模型', '工作台', '外观', '窗口与通知', '数据与安全', '归档与回收', '关于与更新', '开发者选项'];
+    final sections = {
+      '一般': ['通用', '记忆', '模型', '外观', '窗口与通知', '数据与安全'],
+      '模块': ['工作台', '蝶君', if (Platform.isWindows) '模块管理'],
+      '更多': ['归档与回收', '关于与更新', '开发者选项'],
+    };
+    final names = sections.values.expand((names) => names);
+    var previousY = -1.0;
+    for (final section in sections.entries) {
+      for (final id in ['settings-section-${section.key}', for (final name in section.value) 'settings-nav-$name']) {
+        final y = t.getTopLeft(find.byKey(ValueKey(id))).dy;
+        expect(y, greaterThan(previousY), reason: id);
+        previousY = y;
+      }
+    }
     for (final name in names) {
       final nav = find.byKey(ValueKey('settings-nav-$name'));
       await t.ensureVisible(nav);
@@ -81,6 +96,11 @@ void main() {
     f.agent.openSettings('通用');
     await t.pump(const Duration(milliseconds: 200));
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    final dropdown = t.widget<DropdownButton<String>>(find.byType(DropdownButton<String>));
+    expect(dropdown.items!.map((item) => item.value), [
+      for (final section in sections.entries) ...['section:${section.key}', ...section.value],
+    ]);
+    expect(dropdown.items!.where((item) => !item.enabled).length, 3);
     expect(find.byKey(const ValueKey('settings-nav-通用')), findsNothing);
     expect(t.takeException(), isNull);
   });

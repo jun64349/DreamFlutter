@@ -3,39 +3,20 @@ import 'package:pi_rpc/pi_rpc.dart';
 
 import 'backend.dart';
 
-enum DesktopModuleView {
-  pomodoro('pomodoro'),
-  learningAssistant('learning-assistant'),
-  researchDossier('research-dossier'),
-  experimentCompare('experiment-compare');
-
-  const DesktopModuleView(this.id);
-  final String id;
-}
-
-enum DesktopModuleSettings {
-  pomodoro('pomodoro'),
-  learningAssistant('learning-assistant');
-
-  const DesktopModuleSettings(this.id);
-  final String id;
-}
-
 class DesktopModule {
   const DesktopModule(this.id, this.view, this.settings);
 
   static DesktopModule? fromJson(Object? value) {
     if (value is! Map) return null;
     final id = value['id'];
-    final view = DesktopModuleView.values.where((item) => item.id == value['view']).firstOrNull;
-    if (id is! String || id.isEmpty || view == null) return null;
-    final settings = DesktopModuleSettings.values.where((item) => item.id == value['settings']).firstOrNull;
-    return DesktopModule(id, view, settings);
+    final view = value['view'];
+    if (id is! String || id.isEmpty || view is! String || view.isEmpty) return null;
+    final settings = value['settings'];
+    return DesktopModule(id, view, settings is String && settings.isNotEmpty ? settings : null);
   }
 
-  final String id;
-  final DesktopModuleView view;
-  final DesktopModuleSettings? settings;
+  final String id, view;
+  final String? settings;
 }
 
 class DesktopPlugin {
@@ -97,10 +78,11 @@ class DesktopCuratedResource {
 }
 
 class DesktopPlugins extends ChangeNotifier {
-  DesktopPlugins(this._backend);
+  DesktopPlugins(this._backend, {Set<String> registeredModuleViews = const {}})
+    : _registeredModuleViews = Set.unmodifiable(registeredModuleViews);
   final AgentBackend _backend;
+  final Set<String> _registeredModuleViews;
   List<DesktopPlugin> entries = const [];
-  List<Json> _bindings = const [];
   Object? loadError;
   bool loaded = false;
   // Retain the last confirmed permissions while a connection is being restored.
@@ -112,8 +94,9 @@ class DesktopPlugins extends ChangeNotifier {
   bool active(String id, {bool fallback = false}) =>
       entries.where((entry) => entry.id == id).firstOrNull?.active ?? fallback;
 
-  Iterable<DesktopPlugin> get activeModules =>
-      loaded ? entries.where((entry) => entry.active && entry.module != null) : const [];
+  Iterable<DesktopPlugin> get activeModules => loaded
+      ? entries.where((entry) => !entry.system && entry.active && _registeredModuleViews.contains(entry.module?.view))
+      : const [];
 
   DesktopPlugin? module(String? id) =>
       id == null ? null : activeModules.where((entry) => entry.module!.id == id).firstOrNull;
@@ -126,24 +109,11 @@ class DesktopPlugins extends ChangeNotifier {
     return has(source, 'exports') && has(target, 'imports');
   }
 
-  bool opensSpending(
-    String code, {
-    required bool control,
-    required bool shift,
-  }) => _bindings.any(
-    (item) =>
-        item['command'] == 'spending.open' &&
-        item['key'] == code &&
-        (item['control'] == true) == control &&
-        (item['shift'] == true) == shift,
-  );
-
   void clearConnection() {
     if (_disposed) return;
     _generation++;
-    final changed = loaded || entries.isNotEmpty || _bindings.isNotEmpty || loadError != null;
+    final changed = loaded || entries.isNotEmpty || loadError != null;
     entries = const [];
-    _bindings = const [];
     loaded = false;
     loadError = null;
     if (changed) notifyListeners();
@@ -167,23 +137,11 @@ class DesktopPlugins extends ChangeNotifier {
               if (entry.system && entry.active &&
                   (entry.id == 'workbench' || entry.id == 'butterfly')) entry.id}
           : {'workbench', 'butterfly'};
-      _bindings = const [];
       loaded = true;
       loadError = null;
     } catch (error) {
       if (_disposed || generation != _generation) return;
-      _bindings = const [];
       loaded = false;
-      loadError = error;
-    }
-    notifyListeners();
-    if (!loaded || !active('window-shortcuts') || _disposed || generation != _generation) return;
-    try {
-      final shortcuts = asJsonMap(await _backend.call('plugins.shortcuts'));
-      if (_disposed || generation != _generation) return;
-      _bindings = (shortcuts['bindings'] as List).map(asJsonMap).toList();
-    } catch (error) {
-      if (_disposed || generation != _generation) return;
       loadError = error;
     }
     notifyListeners();

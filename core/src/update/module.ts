@@ -11,7 +11,7 @@ import { Archive } from "../backup/archive.ts";
 import { MemoryModule } from "../modules/memory.ts";
 import { APP_ROOT, BETA_EDITION } from "../paths.ts";
 import { bridgeCall, guardianExecDir, launchGuardian, makeFeed, prepareGuardian } from "./bridge.ts";
-import { buildInfo, dropLeftoverPackages, installation, piVersion, type BuildInfo } from "./installation.ts";
+import { buildInfo, dropLeftoverPackages, installation, isCleanPlatform, piVersion, type BuildInfo } from "./installation.ts";
 import { dshVersion } from "../dsh/plugins/catalog.ts";
 import { compareVersions, LATEST_RELEASE, limitedText, localSource, parseRelease, request, UpdateError, type Release } from "./release.ts";
 import { downloadPackage, recheckPackage, type PackageSignature } from "./download.ts";
@@ -37,6 +37,8 @@ export class UpdateModule implements CoreModule {
   private readonly clock: () => number;
   private readonly installed: ReturnType<typeof installation>;
   private readonly build: BuildInfo;
+  private readonly publicUpdatesEnabled: boolean;
+  private readonly updatesEnabled: boolean;
   private readonly native: typeof bridgeCall;
   private available?: Release;
   private downloaded?: { release: Release; path: string; signature: PackageSignature };
@@ -63,6 +65,8 @@ export class UpdateModule implements CoreModule {
     const test = localSource(options.testSource); this.source = test ? `${test}/repos/jun64349/DreamFlutter/releases/latest` : LATEST_RELEASE;
     this.store = new JournalStore(core.paths.dataDir); this.clock = options.now ?? Date.now;
     this.installed = options.install ?? installation(this.appRoot); this.build = options.build ?? buildInfo(this.appRoot); this.native = options.nativeCall ?? bridgeCall;
+    this.publicUpdatesEnabled = !BETA_EDITION && (this.build.build === "development" || !isCleanPlatform(this.build.version));
+    this.updatesEnabled = this.publicUpdatesEnabled || (!BETA_EDITION && !!test);
     this.hasJournal = existsSync(this.store.file);
     core.beforeRpc = (method) => {
       const journal = this.hasJournal ? this.store.read() : undefined;
@@ -75,12 +79,13 @@ export class UpdateModule implements CoreModule {
     try {
       const cache = JSON.parse(readFileSync(this.cacheFile, "utf8")); this.checkedAt = Number(cache.checkedAt) || 0;
       if (typeof cache.message === "string") this.message = cache.message; if (typeof cache.state === "string") this.state = cache.state;
-      if (cache.source === this.source) this.cachedRelease = cache.release;
+      if (this.updatesEnabled && cache.source === this.source) this.cachedRelease = cache.release;
     } catch { /* No previous check in a new installation. */ }
     core.register("updates.status", () => this.status());
-    core.register("updates.check", () => { if (BETA_EDITION) throw new RpcError("unavailable", "内测版不检查更新"); return this.check(true); });
-    core.register("updates.download", () => { if (BETA_EDITION) throw new RpcError("unavailable", "内测版不检查更新"); return this.download(); });
+    core.register("updates.check", () => { this.requireUpdateSource(); return this.check(true); });
+    core.register("updates.download", () => { this.requireUpdateSource(); return this.download(); });
     core.register("updates.install", (p) => {
+      this.requireUpdateSource();
       if (core.maintenance && !this.preparation) throw new UpdateError("busy", "后台正在维护数据，请完成后再安装更新。");
       if (!this.downloaded || !this.installed) throw new UpdateError("not_downloaded", "请先下载并校验可安装的更新包。");
       if (this.preparation) throw new UpdateError("busy", "已在准备更新。");
@@ -112,6 +117,9 @@ export class UpdateModule implements CoreModule {
       core.settings.update({ startOnLogin: enabled }); return this.status();
     });
   }
+  private requireUpdateSource(): void {
+    if (!this.updatesEnabled) throw new RpcError("unavailable", "当前版本不从公开发布页更新。");
+  }
   private get cacheFile(): string { return join(this.core.paths.dataDir, "updates", "check-cache.json"); }
   private transport() { return { testSource: this.options.testSource, fetch: this.options.fetch, signal: this.controller?.signal }; }
   private changed(state: string, message: string): void { this.state = state; this.message = message; this.core.broadcast({ event: "updates.changed", status: this.status() }); }
@@ -119,7 +127,7 @@ export class UpdateModule implements CoreModule {
     const journal = this.hasJournal ? this.store.read() : undefined;
     return { state: this.state, message: this.message, checkedAt: this.checkedAt || null, progress: this.progress, available: this.available ? { version: this.available.version, notes: this.available.notes, page: this.available.page, size: this.available.asset.size, sha256: this.available.asset.sha256 } : null,
       downloaded: !!this.downloaded, signature: this.downloaded?.signature ?? null, application: this.build, coreVersion: CORE_VERSION, dshVersion, piVersion: piVersion(this.appRoot), nodeVersion: process.version, platform: process.platform, arch: process.arch,
-      canInstall: !!this.installed && !!this.downloaded, canStartup: !!this.installed, autoCheckUpdates: this.core.settings.get().autoCheckUpdates, startOnLogin: this.core.settings.get().startOnLogin, closeBehavior: this.core.settings.get().closeBehavior,
+      canInstall: !!this.installed && !!this.downloaded, canStartup: !!this.installed, ...(!this.publicUpdatesEnabled && { publicUpdatesEnabled: false }), autoCheckUpdates: this.updatesEnabled && this.core.settings.get().autoCheckUpdates, startOnLogin: this.core.settings.get().startOnLogin, closeBehavior: this.core.settings.get().closeBehavior,
       recovery: journal ? { phase: journal.phase, from: journal.from, to: journal.to, backup: journal.backup, error: journal.error ?? null, acceptedWrites: journal.acceptedWrites } : null };
   }
   async start(): Promise<void> {
@@ -130,8 +138,8 @@ export class UpdateModule implements CoreModule {
     if (journal && !journal.cleaned) { this.cleanupTimer = setInterval(() => void this.maintainJournal(), 5000); this.cleanupTimer.unref(); }
     // Not during an update in progress; a few seconds after start (it never slows the window down, and a
     // first-run core may only live seconds before the wizard restarts it).
-    if (this.installed && (!journal || journal.cleaned && !pendingValidation(journal))) { const root = this.installed.root; const leftover = setTimeout(() => { const freed = dropLeftoverPackages(root); if (freed) this.core.log.info(`removed Velopack's leftover full package (${Math.round(freed / 1_048_576)} MB)`); }, 3_000); leftover.unref(); }
-    if (this.installed && !BETA_EDITION) { this.timer = setInterval(() => { if (this.core.settings.get().autoCheckUpdates && !this.preparation && this.state !== "downloading") void this.check(false); }, 60 * 60 * 1000); this.timer.unref(); this.initialTimer = setTimeout(() => { if (this.core.settings.get().autoCheckUpdates) void this.check(false); }, 2000); this.initialTimer.unref(); }
+    if (this.installed && (!journal || journal.cleaned && !pendingValidation(journal))) { const root = this.installed.root; const leftover = setTimeout(() => { const freed = dropLeftoverPackages(root, this.build.version); if (freed) this.core.log.info(`removed Velopack's leftover full package (${Math.round(freed / 1_048_576)} MB)`); }, 3_000); leftover.unref(); }
+    if (this.installed && this.updatesEnabled) { this.timer = setInterval(() => { if (this.core.settings.get().autoCheckUpdates && !this.preparation && this.state !== "downloading") void this.check(false); }, 60 * 60 * 1000); this.timer.unref(); this.initialTimer = setTimeout(() => { if (this.core.settings.get().autoCheckUpdates) void this.check(false); }, 2000); this.initialTimer.unref(); }
   }
   async stop(): Promise<void> { this.stopping = true; if (this.timer) clearInterval(this.timer); if (this.initialTimer) clearTimeout(this.initialTimer); if (this.cleanupTimer) clearInterval(this.cleanupTimer); this.controller?.abort(); this.checkController?.abort(); await Promise.allSettled([this.preparation, this.checking]); }
   private async maintainJournal(): Promise<void> {

@@ -12,7 +12,10 @@ async function main(): Promise<number> {
 		!existsSync(join(root, "Update.exe")) || !existsSync(join(current, "sq.version")) ||
 		existsSync(join(root, ".portable"))) return 2;
 	const manifest = readFileSync(join(current, "sq.version"), "utf8");
-	if (!/<id>DreamFlutter<\/id>/i.test(manifest)) return 2;
+	const regular = /<id>DreamFlutter<\/id>/i.test(manifest);
+	const clean = /<id>DreamFlutterClean<\/id>/i.test(manifest) &&
+		/<version>\d+\.\d+\.\d+-internal\.clean\.\d+<\/version>/i.test(manifest);
+	if (!regular && !clean) return 2;
 	const temp = tmpdir();
 	if (temp.toLowerCase().startsWith(root.toLowerCase() + "\\")) return 2;
 	const logPath = join(mkdtempSync(join(temp, "dreamflutter-uninstall-")), "uninstall.jsonl");

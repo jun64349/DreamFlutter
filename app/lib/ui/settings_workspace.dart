@@ -44,7 +44,13 @@ class _Setting { const _Setting(this.words,this.child,{this.card,this.trailing,t
   final String? card;
   String get searchText=>'$words ${card??''} ${switch(child){AutoSaveField c=>c.label,SettingRow c=>c.title,SettingsSwitch c=>c.title,EditableSetting c=>c.title,SettingChoice c=>c.title,_=>''}}';
 }
-class _SettingsGroup { const _SettingsGroup(this.name,this.icon,this.entries,this.advanced); final String name,icon;final List<_Setting> entries,advanced; }
+class _SettingsGroup {
+  const _SettingsGroup(this.name, this.icon, this.entries, this.advanced, {this.moduleId});
+  final String name, icon;
+  final String? moduleId;
+  final List<_Setting> entries, advanced;
+  String get destination => moduleId == null ? name : 'module:$moduleId';
+}
 
 class SettingsOverlay extends StatefulWidget {
   const SettingsOverlay({super.key, required this.onClose, this.category});
@@ -75,7 +81,8 @@ class SettingsPage extends StatefulWidget {
   @override State<SettingsPage> createState()=>SettingsPageState();
 }
 class SettingsPageState extends State<SettingsPage>{
-  late String _selected=const {'模型与网关':'模型','对话':'工作台','安全与审批':'工作台','运行上限':'工作台','蝶君沙箱':'蝶君','工具':'工作台','数据与迁移':'数据与安全','关于':'关于与更新','已归档':'归档与回收','回收站':'归档与回收'}[widget.category] ?? widget.category ?? '通用';
+  static const _aliases = {'模型与网关':'模型','对话':'工作台','安全与审批':'工作台','运行上限':'工作台','蝶君沙箱':'蝶君','工具':'工作台','数据与迁移':'数据与安全','关于':'关于与更新','已归档':'归档与回收','回收站':'归档与回收','插件':'模块管理'};
+  late String _selected = _aliases[widget.category] ?? widget.category ?? '通用';
   final _search=TextEditingController();String _query='';
   final _groupEditor=GlobalKey<GroupEditorPageState>();
   var _channelEditor=GlobalKey<ChannelEditorPageState>();
@@ -133,23 +140,25 @@ class SettingsPageState extends State<SettingsPage>{
     setState((){_query=value;_groupOpen=false;_channelOpen=false;});_edited();
   }
   AgentController? _agent;
-  void _jump(){if(widget.embedded)return;final target=_agent?.settingsTarget.value;if(target==null||!mounted)return;_agent!.settingsTarget.value=null;_choose(const {'已归档':'归档与回收','回收站':'归档与回收'}[target]??target);}
+  void _jump(){if(widget.embedded)return;final target=_agent?.settingsTarget.value;if(target==null||!mounted)return;_agent!.settingsTarget.value=null;_choose(_aliases[target]??target);}
   void _pluginsChanged(){if(mounted)setState((){});}
   @override void didChangeDependencies(){super.didChangeDependencies();final a=AgentScope.read(context);if(identical(a,_agent))return;_agent?.settingsTarget.removeListener(_jump);_agent?.desktopPlugins.removeListener(_pluginsChanged);_agent=a..settingsTarget.addListener(_jump);a.desktopPlugins.addListener(_pluginsChanged);_jump();}
   @override void dispose(){_agent?.settingsTarget.removeListener(_jump);_agent?.desktopPlugins.removeListener(_pluginsChanged);_search.dispose();super.dispose();}
-  List<_SettingsGroup> _groups(AgentController a) {
+  Map<String, List<_SettingsGroup>> _sections(AgentController a) {
     final byName = {for (final group in _storedGroups(a)) group.name: group};
-    return [
-      for (final name in ['通用', '蝶君', '记忆', '模型', '工作台', '外观', '窗口与通知', if (Platform.isWindows) '插件', '数据与安全', '归档与回收', '关于与更新', '开发者选项']) byName[name]!,
-      for (final plugin in a.desktopPlugins.activeModules)
-        if (desktopModuleSettingsViews[plugin.module!.settings] case final view?)
-          _SettingsGroup(plugin.title, desktopModuleViews[plugin.module!.view]!.icon, [
-            _Setting(view.words, KeyedSubtree(
-              key: ValueKey('desktop-module-settings-${plugin.module!.id}'),
-              child: view.page,
-            )),
-          ], const []),
-    ];
+    return {
+      '一般': [for (final name in const ['通用','记忆','模型','外观','窗口与通知','数据与安全']) byName[name]!],
+      '模块': [
+        byName['工作台']!, byName['蝶君']!,
+        for (final plugin in a.desktopPlugins.activeModules)
+          if (desktopModuleSettingsViews[plugin.module!.settings] case final view?)
+            _SettingsGroup(plugin.title, desktopModuleViews[plugin.module!.view]!.icon, [
+              _Setting(view.words, KeyedSubtree(key: ValueKey('desktop-module-settings-${plugin.module!.id}'), child: view.page)),
+            ], const [], moduleId: plugin.module!.id),
+        if (Platform.isWindows) byName['模块管理']!,
+      ],
+      '更多': [for (final name in const ['归档与回收','关于与更新','开发者选项']) byName[name]!],
+    };
   }
 
   List<_SettingsGroup> _storedGroups(AgentController a){
@@ -160,6 +169,10 @@ class SettingsPageState extends State<SettingsPage>{
     Widget model(String label,String setting,{String? desc})=>SettingRow(label,desc:desc,child:ModelSettingMenu(label:label,selected:s[setting] as String?,inheritLabel:setting=='defaultModel'?'自动':'跟对话模型一样',onChanged:(v)=>save(setting,v)));
     Widget override(String label,String purpose){final overrides=asJsonMap(s['modelOverrides']);return SettingRow(label,child:ModelSettingMenu(label:label,selected:overrides[purpose] as String?,extra:purpose=='compaction'?const {'session':'当前对话','small':'小任务模型'}:const {},onChanged:(v)=>a.updateCoreSettings({'modelOverrides':{...overrides,purpose:v}})));}
     final workspace=s['defaultWorkspace'] as String? ?? a.workspace;
+    final spendingLimits = [
+      _Setting('每天花费上限 花费',card:'花费上限',number('每天花费上限','dailyBudgetUsd',0,unit:'美元')),
+      _Setting('每月花费上限 花费',card:'花费上限',number('每月花费上限','monthlyBudgetUsd',0,unit:'美元')),
+    ];
     return [
       _SettingsGroup('通用','user',[
         _Setting('称呼 名字',card:'你',Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -171,8 +184,6 @@ class SettingsPageState extends State<SettingsPage>{
         ])),
         const _Setting('语音 识别 本机 云端 Key 快捷键',card:'语音输入',VoiceSettings()),
         _Setting('语音 快捷键',card:'语音输入',SettingRow('快捷键',desc:'按一次开始说，再按一次结束',child:Row(mainAxisSize:MainAxisSize.min,children:[V1Keycap(HeldKeys.primaryLabel),const SizedBox(width:4),const V1Keycap('Shift'),const SizedBox(width:4),const V1Keycap('M')]))),
-        const _Setting('文字大小 字号',card:'界面',SettingRow('文字大小',child:TextSizeControl())),
-        _Setting('缩放 放大 缩小',card:'界面',SettingRow('界面缩放',desc:'也可以按 ${HeldKeys.primaryLabel} + 加号 / 减号',child:const ZoomControl())),
       ],const []),
       if(kBetaEdition)_SettingsGroup('模型','hub',[
         const _Setting('模型池 激活码 花费',card:'模型池',BetaPoolRows()),
@@ -181,6 +192,7 @@ class SettingsPageState extends State<SettingsPage>{
         const _Setting('大任务模型 整理上下文 深度分析',card:'用哪个模型',BetaFixedModel('大任务','GPT-6.2 Sol',desc:'整理上下文、深度分析')),
         const _Setting('看图模型 图片',card:'用哪个模型',BetaFixedModel('看图','GPT-6.1 Terra')),
         _Setting('默认思考深度',card:'用哪个模型',SettingsSeg<String>('思考深度',value:a.defaultThinkingLevel??'',options:const [('','自动'),('low','低'),('medium','中'),('high','高')],save:(v)=>save('defaultThinking',v.isEmpty?null:v))),
+        ...spendingLimits,
       ],const [])else _SettingsGroup('模型','hub',[
         _Setting('对话模型',card:'用哪个模型',model('对话','defaultModel',desc:'聊天和工作台默认用它')),
         _Setting('小任务模型 标题 记忆整理',card:'用哪个模型',model('小任务','smallTaskModel',desc:'起标题、整理记忆')),
@@ -192,6 +204,7 @@ class SettingsPageState extends State<SettingsPage>{
           ChannelList(onEdit: _editChannel),
           if (_channelOpen) ChannelEditorPage(key: _channelEditor, existing: _channelDraft, inline: true, onSaved: () => _saved(false)),
         ]),trailing:TourAnchor('gateway-add',child:SettingsHeadLink(_channelOpen?'收起':'添加渠道',onPressed:()=>_toggleEditor(false)))),
+        ...spendingLimits,
       ],[
         _Setting('标题 小任务',override('起标题时使用','title')),
         _Setting('记忆整理 模型',override('记忆整理时使用','memory')),
@@ -222,8 +235,6 @@ class SettingsPageState extends State<SettingsPage>{
         _Setting('提问 等多久',card:'对话',PresetNumberSetting(key:const ValueKey('askTimeoutSeconds'),label:'它提问时等多久',value:'${s['askTimeoutSeconds']??60}',defaultValue:60,presets:settingNumberPresets['askTimeoutSeconds']!,unit:'秒',zeroLabel:'一直等',desc:'到时间按默认选项继续',validator:(v){final n=int.tryParse(v);return n==null||n<0?'请输入有效整数':null;},save:(v)=>save('askTimeoutSeconds',int.parse(v)))),
         _Setting('单次最多轮数 轮数上限',card:'对话',number('单次最多轮数','maxTurnsPerRun',60,integer:true,min:1)),
         _Setting('空闲对话保留',card:'对话',number('空闲对话保留','idleSessionMinutes',10,min:1,integer:true,unit:'分钟',desc:'过了这个时间先放下，回来时再接上')),
-        _Setting('每天花费上限 花费',card:'花费上限',number('每天花费上限','dailyBudgetUsd',0,unit:'美元')),
-        _Setting('每月花费上限 花费',card:'花费上限',number('每月花费上限','monthlyBudgetUsd',0,unit:'美元')),
         const _Setting('联网搜索 顺序',card:'网络',WebSearchPanel()),
         const _Setting('软件源 安装',card:'网络',PackageSourcesPanel()),
       ],const []),
@@ -239,7 +250,7 @@ class SettingsPageState extends State<SettingsPage>{
         _Setting('沙箱 轮数',card:'沙箱',number('单次最多轮数','maxTurnsUnattended',40,integer:true,min:1,desc:'没人看着时，一件事最多走这么多步')),
       ],const []),
       if(!a.desktopPlugins.active('memory',fallback:true))
-        _SettingsGroup('记忆','memory',[_Setting('记忆 插件',SettingRow('记忆插件已停用',desc:'原有记忆已保留',child:ShellButton('管理插件',onPressed:()=>_choose('插件'))))],const [])
+        _SettingsGroup('记忆','memory',[_Setting('记忆 插件',SettingRow('记忆已停用',desc:'原有记忆已保留',child:ShellButton('模块管理',onPressed:()=>_choose('模块管理'))))],const [])
       else _SettingsGroup('记忆','memory',[
         const _Setting('记忆 梦君记',MemorySettingsBanner()),
         _Setting('自动记忆',SettingsSwitch(
@@ -263,11 +274,12 @@ class SettingsPageState extends State<SettingsPage>{
         const _Setting('名作主题集 白天 暖纸 蛱蝶 草蝶 羽化 神思 千蝶',card:'名作主题集 · 白天',ThemePicker(brightness:Brightness.light)),
         const _Setting('名作主题集 夜里 暮色 墨夜 幽华 琉光 幻蝶 石青',card:'名作主题集 · 夜里',ThemePicker(brightness:Brightness.dark)),
         const _Setting('纸 纹理 宣纸 棉纸 细颗粒 蝴蝶动起来',card:'纸',PaperSettings()),
+        const _Setting('文字大小 字号',card:'界面',SettingRow('文字大小',child:TextSizeControl())),
+        _Setting('缩放 放大 缩小',card:'界面',SettingRow('界面缩放',desc:'也可以按 ${HeldKeys.primaryLabel} + 加号 / 减号',child:const ZoomControl())),
       ],const []),
       _SettingsGroup('窗口与通知','window',[
         _Setting('关窗口 托盘 退出',card:'窗口',SettingsSeg<String>('关窗口时',value:s['closeBehavior'] as String? ?? 'tray',options:const [('tray','缩到托盘'),('quit','退出')],desc:'缩到托盘时，蝶君的事继续做',save:(v)async{await save('closeBehavior',v);await a.preferences.setCloseBehaviorChoice(v);})),
         const _Setting('开机启动',card:'窗口',AboutPanel(startupOnly:true)),
-        _Setting('只开一个窗口',card:'窗口',const SettingRow('只开一个窗口',desc:'再次双击图标时，把已有窗口调到前面',child:V1Toggle(value:true,onChanged:null))),
         const _Setting('系统通知 工作台 蝶君 结果 问题',card:'通知',NotificationSettings()),
       ],const []),
       _SettingsGroup('数据与安全','shield',[
@@ -284,8 +296,8 @@ class SettingsPageState extends State<SettingsPage>{
         _Setting('归档 对话 放回',card:'已归档',const ArchivedConversations(),trailing:a.archivedSessions.isEmpty?null:Text('${a.archivedSessions.length} 个',style:TextStyle(fontSize:12.5,color:context.colors.muted))),
         const _Setting('回收站 删除 恢复',card:'回收站',RecycledConversations(),cardDesc:'删掉的对话在这里留 30 天'),
       ],const []),
-      if (Platform.isWindows) const _SettingsGroup('插件','hub',[
-        _Setting('浏览 安装 停用 启用 卸载 记忆 用量 仪表盘 快捷键', DesktopPluginsPanel(), card:'插件目录'),
+      if (Platform.isWindows) const _SettingsGroup('模块管理','hub',[
+        _Setting('插件 内置 模块 启用 停用 工作台 蝶君 记忆', DesktopPluginsPanel()),
       ],[]),
       _SettingsGroup('关于与更新','info',[
         const _Setting('使用说明 入门 教程 帮助 新手',card:'使用说明',GuideEntry()),
@@ -326,8 +338,10 @@ class SettingsPageState extends State<SettingsPage>{
 
   @override
   Widget build(BuildContext context){
-    final a=AgentScope.of(context), groups=_groups(a), q=_query.trim().toLowerCase();
-    final current=groups.where((g)=>g.name==_selected).firstOrNull??groups.first;
+    final sections = _sections(AgentScope.of(context));
+    final groups = sections.values.expand((group) => group);
+    final q = _query.trim().toLowerCase();
+    final current = groups.where((g) => g.destination == _selected).firstOrNull ?? groups.first;
     bool match(_SettingsGroup g,_Setting e)=>'${g.name} ${e.searchText}'.toLowerCase().replaceAll(RegExp(r'\s+'),'').contains(q.replaceAll(RegExp(r'\s+'),''));
     final content=<Widget>[];
     if(q.isEmpty){
@@ -362,15 +376,17 @@ class SettingsPageState extends State<SettingsPage>{
       );
     }
     void choose(String name)async{FocusManager.instance.primaryFocus?.unfocus();await Future<void>.delayed(Duration.zero);if(mounted)await _choose(name);}
-    const headings={'通用':'我与蝶君','蝶君':'我与蝶君','记忆':'我与蝶君','模型':'工作','工作台':'工作','外观':'应用','窗口与通知':'应用','插件':'应用','数据与安全':'应用','归档与回收':'更多','关于与更新':'更多','开发者选项':'更多'};
-    String heading(_SettingsGroup group) => headings[group.name] ?? '模块';
+    Widget heading(String name) => Semantics(
+      header: true, child: Text(name, key: ValueKey('settings-section-$name'),
+        style: TextStyle(fontSize:11.5,fontWeight:FontWeight.w600,color:colors.muted)),
+    );
     Widget nav()=>ListView(padding:EdgeInsets.zero,children:[
       search(),
       const SizedBox(height:10),
-      for(final (i,g) in groups.indexed) ...[
-        if(i==0||heading(g)!=heading(groups[i-1]))
-          Padding(padding:const EdgeInsets.fromLTRB(10,12,10,4),child:Text(heading(g),style:TextStyle(fontSize:11.5,fontWeight:FontWeight.w600,color:colors.muted))),
-        TourAnchor('settings-nav-${g.name}',child:_NavItem(key:ValueKey('settings-nav-${g.name}'),icon:g.icon,label:g.name,selected:q.isEmpty&&g.name==current.name,onTap:()=>choose(g.name))),
+      for(final section in sections.entries) ...[
+        Padding(padding:const EdgeInsets.fromLTRB(10,12,10,4),child:heading(section.key)),
+        for (final g in section.value)
+          TourAnchor('settings-nav-${g.destination}',child:_NavItem(key:ValueKey('settings-nav-${g.destination}'),icon:g.icon,label:g.name,selected:q.isEmpty&&g==current,onTap:()=>choose(g.destination))),
       ],
     ]);
     return LayoutBuilder(builder:(context,c){
@@ -379,14 +395,19 @@ class SettingsPageState extends State<SettingsPage>{
       final header=Padding(padding:const EdgeInsets.only(bottom:4),child:Text(q.isEmpty?current.name:'搜索',
         style:context.text.bodyMedium?.copyWith(fontSize:19,height:1.6,fontWeight:FontWeight.w600,color:colors.ink)));
       final list=ListView(
-        key:ValueKey('settings-${q.isEmpty?current.name:'search'}'),
+        key:ValueKey('settings-${q.isEmpty?current.destination:'search'}'),
         padding:EdgeInsets.fromLTRB(0,narrow?0:compact?18:22,0,compact?30:40),
         children:[if(!narrow)header,...content],
       );
       final body=narrow
         ? Padding(padding:const EdgeInsets.fromLTRB(18,18,18,0),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             header,search(),const SizedBox(height:10),
-            DropdownButtonFormField<String>(key:ValueKey(current.name),initialValue:current.name,isExpanded:true,items:[for(final g in groups)DropdownMenuItem(value:g.name,child:Text(g.name))],onChanged:(v){if(v!=null)choose(v);}),
+            DropdownButtonFormField<String>(key:ValueKey(current.destination),initialValue:current.destination,isExpanded:true,items:[
+              for (final section in sections.entries) ...[
+                DropdownMenuItem(value:'section:${section.key}',enabled:false,child:heading(section.key)),
+                for (final g in section.value) DropdownMenuItem(value:g.destination,child:Text(g.name)),
+              ],
+            ],onChanged:(v){if(v!=null)choose(v);}),
             const SizedBox(height:14),Expanded(child:list),
           ]))
         : Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

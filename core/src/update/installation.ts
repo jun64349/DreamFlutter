@@ -6,6 +6,10 @@ import { CORE_VERSION } from "../core.ts";
 export interface BuildInfo { version: string; build: string; platform: string; arch: string; signed: boolean;
   builtinModules?: readonly import("../dsh/plugins/catalog.ts").BuiltinModuleId[];
 }
+export function isCleanPlatform(version: string): boolean {
+  return /^\d+\.\d+\.\d+-internal\.clean\.\d+$/.test(version);
+}
+
 export function buildInfo(appRoot = APP_ROOT): BuildInfo {
   try {
     const data = JSON.parse(readFileSync(join(appRoot, "build-info.json"), "utf8"));
@@ -27,13 +31,15 @@ export function installation(appRoot = APP_ROOT): { root: string; current: strin
  * Our updater keeps its own verified package cache (velopack_helper.cpp sets PackagesDir to it),
  * so that copy is never read again: remove it (0.13.1 step 3). Plain files only, by exact name.
  */
-export function dropLeftoverPackages(root: string): number {
+export function dropLeftoverPackages(root: string, version = ""): number {
   const folder = join(root, "packages");
+  const packId = isCleanPlatform(version) ? "DreamFlutterClean" : "DreamFlutter";
+  const fullPackage = new RegExp(`^${packId}-[0-9A-Za-z.+-]+-full\\.nupkg$`);
   let freed = 0;
   let names: string[];
   try { names = readdirSync(folder); } catch { return 0; }
   for (const name of names) {
-    if (!/^DreamFlutter-[0-9A-Za-z.+-]+-full\.nupkg$/.test(name)) continue;
+    if (!fullPackage.test(name)) continue;
     const path = join(folder, name);
     try {
       const entry = lstatSync(path);

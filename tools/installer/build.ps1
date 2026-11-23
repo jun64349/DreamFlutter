@@ -4,6 +4,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
     [Parameter(Mandatory = $true)][string]$Out,
+    [switch]$CleanPlatform,
     [string]$VsRoot = 'E:\dev\VSBuildTools2022'
 )
 $ErrorActionPreference = 'Stop'
@@ -12,7 +13,8 @@ $build = Join-Path $here 'build'
 New-Item -ItemType Directory -Force $build | Out-Null
 $vcvars = Join-Path $VsRoot 'VC\Auxiliary\Build\vcvars64.bat'
 if (-not (Test-Path -LiteralPath $vcvars)) { throw "vcvars64.bat not found under $VsRoot" }
-$cmd = "call `"$vcvars`" >nul && cd /d `"$here`" && rc /nologo /fo `"$build\installer.res`" installer.rc && cl /nologo /std:c++17 /utf-8 /O2 /EHsc /MT /W3 installer.cpp `"$build\installer.res`" /Fo`"$build\\`" /Fe`"$build\installer.exe`" /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib"
+$edition = if ($CleanPlatform) { '/DDF_CLEAN_PLATFORM' } else { '' }
+$cmd = "call `"$vcvars`" >nul && cd /d `"$here`" && rc /nologo /fo `"$build\installer.res`" installer.rc && cl /nologo /std:c++17 /utf-8 /O2 /EHsc /MT /W3 $edition installer.cpp `"$build\installer.res`" /Fo`"$build\\`" /Fe`"$build\installer.exe`" /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib"
 cmd.exe /c $cmd
 if ($LASTEXITCODE -ne 0) { throw 'Building the installer failed' }
 

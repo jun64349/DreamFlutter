@@ -1,6 +1,6 @@
 # 模块对话接口
 
-适用于 Windows 2.0.0-preview.3。后台按「模块 ID + 资源 ID」保有一条独立对话，运行时切换和后台重启都沿用同一个会话 ID。[实际报文](examples/module-conversation.preview.3.json) · [宿主契约](../architecture/module-capabilities.md)
+适用于从 Preview 3 派生的 Windows 纯净版。后台按「模块 ID + 资源 ID」保有一条独立对话，运行时切换和后台重启都沿用同一个会话 ID。[当前接口回归](../../core/test/module-conversations/platform.test.ts) · [宿主契约](../architecture/module-capabilities.md)
 
 ## 发现和访问
 
@@ -11,11 +11,11 @@
 | `version` | 会话接口版本，当前为 `1`。 |
 | `runtime` | 当前运行时的 `{id, version}`。 |
 | `defaultResourceId?` | 宿主通用对话的固定资源 ID，目前为 `module`。 |
-| `memory?` | `optional` 或 `required`。学习助手缺记忆时暂停发送，已有对话和资料仍可打开。 |
+| `memory?` | `optional` 或 `required`。声明 required 的助手缺少记忆时暂停发送，已有资料仍可打开。 |
 | `memoryAvailable?` | 当前后台可读写记忆。「模块管理」的记忆插件启停在后台重启后生效，`settings.memoryEnabled` 即时生效。收到 `settings.changed` 或 `plugins.changed` 后重读目录和能力。 |
 | `rejectedRuntime?` | 最近未通过校验的候选 `{id, version, reason}`。当前运行时见 `runtime`。 |
 
-科研资料整理用报告 ID，学习助手用已保存资料 ID。其他启用的产品模块默认可传 `module` 打开通用对话，其助手仅收到用户输入、会话历史和获授权的记忆。产品模块可以自行决定哪些页面使用该接口。工作台与蝶君原有的交谈和交办入口沿用各自的协议。
+工作台和蝶君可用固定资源 ID `module` 打开宿主分配的模块对话。工作台原有交谈和蝶君交办仍沿用各自的协议。后续产品如需按书籍、报告或任务保留上下文，应在自己的目录声明并验证资源 ID。
 
 通过已认证的本机 WebSocket 调用。模块 ID 来自已启用的产品目录，资源归属由模块后台核对。后续操作同时传 `moduleId`、`sessionId`，宿主从会话回查资源。ID 越权或已删除的资源返回 `not_found`。已认证的桌面进程可以调用所有活动模块公开的方法，模块或运行时自己的上下文能力由宿主绑定到其资源。[连接与报文](README.md#连接与报文)
 
@@ -88,8 +88,6 @@
 
 接收 `open`、`send` 或 `cancel` 的连接自动订阅对应会话。前端按会话和轮次过滤推送，查阅组件可使用快照版本忽略迟到消息。流式更新和终态的 `revision` 在同一会话内递增，数值不可跨会话比较。重连后用原 `resourceId` 重新 `open`。进程退出时已经持久化的消息、工具回执和图片仍可找回；未收尾的轮次记作失败，用户可继续提问，后台不自行重新执行旧工具。
 
-科研助手的只读工具提供报告和其中已核对的证据。`[1.2]` 定位当前报告第 1 项发现的第 2 条引文。前端应用当前报告的引文表验证标记，存在的引文可用现有原文弹窗查看。
-
 ## 模块后台直接使用
 
 模块包在 `apply(ctx, host)` 由宿主取得 `ModuleHost.conversations`。在模块启用后调用。`apply` 阶段可以保留句柄，运行时及模块服务尚待挂载。无专用适配的包传固定资源 ID `module`。报告、学习资料或需要独立历史的任务，在包内校验对应的资源 ID。模块停用、卸载或重新挂载时，旧实例的句柄失效，运行中的轮次随停用收尾。启用后的新实例可用原资源 ID 找回历史。
@@ -108,7 +106,7 @@ const { turn, snapshot } = await task;
 
 ## 运行时绑定与回退
 
-模块可在发行包 `package.json` 的 `dreamflutter.conversation.runtime` 声明 `{id, version}`。发行装配在 Core 启动前用 `ModuleConversations.registerRuntime` 注册指定实现。默认实现为本机 DSH AgentLoop，沿用渠道模型和用量账本。费用关联稳定的会话 ID、轮次 ID，以及 `module:<模块 ID>`。科研工具限于报告和报告证据，学习工具限于当前资料；默认模块对话没有业务工具。
+模块可在发行包 `package.json` 的 `dreamflutter.conversation.runtime` 声明 `{id, version}`。发行装配在 Core 启动前用 `ModuleConversations.registerRuntime` 注册指定实现。默认实现为本机 DSH AgentLoop，沿用渠道模型和用量账本。费用关联稳定的会话 ID、轮次 ID，以及 `module:<模块 ID>`。默认模块对话没有业务工具。需要访问业务资料的工具由模块提供，访问范围限定在本次会话授权的资源。
 
 候选校验会核对接口版本、已存数据版本、图片兼容性和各已有会话的历史投影。候选可以提供只读的 `validateReplay` 来验证自身能接收该投影。校验不请求模型、不执行工具，也不写旧历史。当前模块有运行中追问时先结束该轮，其他模块继续使用各自的运行时。候选校验或设置写入失败时保留当前版本并记录原因。当前版本或拒绝状态实际改变时发出 `plugins.changed`，窗口重新读取 `plugins.list`。此次兼容门针对随包声明的可信实现，模型渠道的在线可用性由实际请求核对。
 

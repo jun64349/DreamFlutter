@@ -55,25 +55,26 @@ class _DesktopPluginsPanelState extends State<DesktopPluginsPanel> {
     child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: label),
   );
 
-  Widget _catalog(DesktopPlugins plugins) => SettingRow(
-    '实测目录',
-    key: const ValueKey(_syncId),
-    desc: _syncStatus,
-    child: Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (_workingId == _syncId) _progress('正在同步模块目录'),
-        ShellButton('同步目录', small: true,
-          onPressed: _workingId == null ? () => _sync(plugins) : null),
-        ShellButton('本地发行目录', small: true,
-          onPressed: _workingId == null ? () => _sync(plugins, local: true) : null),
-      ],
-    ),
-  );
+  Widget _catalog(DesktopPlugins plugins) {
+    final canSync = _workingId == null && plugins.loaded;
+    return SettingRow(
+      '实测目录',
+      key: const ValueKey(_syncId),
+      desc: _syncStatus,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (_workingId == _syncId) _progress('正在同步模块目录'),
+          ShellButton('同步目录', small: true, onPressed: canSync ? () => _sync(plugins) : null),
+          ShellButton('本地发行目录', small: true, onPressed: canSync ? () => _sync(plugins, local: true) : null),
+        ],
+      ),
+    );
+  }
 
-  Widget _row(DesktopPlugin plugin) {
+  Widget _row(DesktopPlugins plugins, DesktopPlugin plugin) {
     final curated = plugin.curated;
     final status = curated != null
         ? [
@@ -92,11 +93,8 @@ class _DesktopPluginsPanelState extends State<DesktopPluginsPanel> {
     Widget button(String text, String action) => ShellButton(
       text,
       small: true,
-      onPressed: _workingId == null
-          ? () {
-              final plugins = AgentScope.read(context).desktopPlugins;
-              _run(plugin.id, () => plugins.change(plugin, action));
-            }
+      onPressed: _workingId == null && plugins.loaded
+          ? () => _run(plugin.id, () => plugins.change(plugin, action))
           : null,
     );
     return SettingRow(
@@ -151,11 +149,15 @@ class _DesktopPluginsPanelState extends State<DesktopPluginsPanel> {
               const LinearProgressIndicator(),
             if (plugins.entries.any((plugin) => plugin.curated != null)) _catalog(plugins),
             for (final plugin in plugins.entries) ...[
-              _row(plugin),
+              _row(plugins, plugin),
               if (plugin.id == 'butterfly' && plugin.active)
                 ButterflyRecovery(backend: AgentScope.read(context).backend),
             ],
-            if (plugins.loaded && plugins.entries.isEmpty) const Text('暂无可用插件'),
+            if (plugins.loaded && plugins.entries.every((plugin) => plugin.system))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text('暂无可安装模块', style: context.text.bodySmall?.copyWith(color: context.colors.muted)),
+              ),
             if (error != null)
               Row(
                 children: [

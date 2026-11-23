@@ -1,7 +1,7 @@
 name: dreamflutter
 description: "DreamFlutter personal AI desktop workspace"
 publish_to: 'none'
-version: 2.0.0-preview.3+32
+version: 2.0.0-internal.clean.1+33
 
 environment:
   sdk: ^3.13.7

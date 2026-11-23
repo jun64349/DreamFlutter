@@ -147,6 +147,7 @@ class AgentController extends ChangeNotifier {
     this.idleGrace = const Duration(minutes: 5),
     this.maxProcesses = 8,
     DateTime Function()? clock,
+    this.registeredModuleViews = const {},
     this.sandbox = false,
     this.parentController,
   }) : backend = backend ?? CoreBackend(),
@@ -165,9 +166,11 @@ class AgentController extends ChangeNotifier {
   final Preferences preferences;
   final SessionStore sessionStore;
   final AgentBackend backend;
+  final Set<String> registeredModuleViews;
   DesktopPlugins? _desktopPlugins;
   DesktopPlugins get desktopPlugins =>
-      parentController?.desktopPlugins ?? (_desktopPlugins ??= DesktopPlugins(backend)..addListener(_desktopPluginsChanged));
+      parentController?.desktopPlugins ?? (_desktopPlugins ??=
+        DesktopPlugins(backend, registeredModuleViews: registeredModuleViews)..addListener(_desktopPluginsChanged));
   void _desktopPluginsChanged() {
     if (desktopPlugins.loaded) _reconcileModuleNavigation();
     _notify();
@@ -193,7 +196,7 @@ class AgentController extends ChangeNotifier {
     _noAvailableModule = available.isEmpty;
     if (_noAvailableModule) {
       _desktopModuleId = null;
-      if (_section != AppSection.settings) settingsTarget.value = '插件';
+      if (_section != AppSection.settings) settingsTarget.value = '模块管理';
       _section = AppSection.settings;
     } else if (restore || !available.contains(selected)) {
       // Closing a disabled add-on returns to the last built-in destination if
@@ -374,7 +377,7 @@ class AgentController extends ChangeNotifier {
     final parent = parentController;
     if (parent != null) return parent.showSection(value);
     if (!value.isOverlay && _noAvailableModule) {
-      if (_section != AppSection.settings) openSettings('插件');
+      if (_section != AppSection.settings) openSettings('模块管理');
       return;
     }
     if (!value.isOverlay && value != AppSection.desktopModule) {

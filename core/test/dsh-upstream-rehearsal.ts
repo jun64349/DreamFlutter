@@ -23,7 +23,6 @@ const dshRoot = join(api.sessionDir, ".dsh");
 interface PluginRow {
 	id: string;
 	dshVersion: string;
-	installedVersion?: string;
 	installed: boolean;
 	enabled: boolean;
 	active: boolean;
@@ -39,8 +38,7 @@ interface Proof {
 
 const messages = ["雪松旧版问题", "紫杉新版续聊", "蓝槭回退续聊"];
 const replies = ["雪松旧版回复", "紫杉新版回复", "蓝槭回退回复"];
-const expectedTurns: Record<string, number> = { seed: 1, "reject-old-bundle": 1, upgrade: 2, rollback: 3, reopen: 3 };
-const shortcutBinding = { bindings: [{ command: "spending.open", key: "KeyU", control: true, shift: true }] };
+const expectedTurns: Record<string, number> = { seed: 1, upgrade: 2, rollback: 3, reopen: 3 };
 const call = <T = unknown>(method: string, params: Record<string, unknown> = {}) =>
 	api.core.call(method, params, api.client) as Promise<T>;
 
@@ -53,32 +51,20 @@ async function send(index: number): Promise<void> {
 	for (const text of [...messages.slice(0, index + 1), ...replies.slice(0, index)]) assert.ok(request.includes(text), text);
 }
 
-async function assertPlugins(session: Session, hasLiveSession: boolean, turns: number): Promise<void> {
+async function assertPlugins(): Promise<void> {
 	const { plugins } = await call<{ plugins: PluginRow[] }>("plugins.list");
-	const row = (id: string) => {
-		const value = plugins.find(plugin => plugin.id === id);
-		assert.ok(value, id);
-		assert.equal(value.dshVersion, version);
-		assert.equal(value.installed, true);
-		return value;
-	};
-	const usage = row("usage-dashboard"), shortcut = row("window-shortcuts"), memory = row("memory");
-	assert.equal(usage.installedVersion, "1.0.0");
-	assert.equal(usage.enabled, true);
-	assert.equal(usage.active, phase !== "reject-old-bundle");
-	assert.equal(shortcut.installedVersion, "1.0.0");
-	assert.equal(shortcut.enabled, false);
-	assert.equal(shortcut.active, false);
-	assert.equal(memory.enabled, false);
-	if (phase !== "seed") assert.equal(memory.active, false);
-	assert.deepEqual(await call("plugins.shortcuts"), { bindings: [] });
-	if (phase === "reject-old-bundle") {
-		await assert.rejects(call("plugins.usage", { slotId }), { code: "unavailable" });
-		return;
+	assert.deepEqual(plugins.map(plugin => plugin.id), ["memory", "workbench", "butterfly"]);
+	const [memory, ...products] = plugins;
+	for (const plugin of plugins) {
+		assert.equal(plugin.dshVersion, version);
+		assert.equal(plugin.installed, true);
 	}
-	const dashboard = await call<{ session?: { turns: number } }>("plugins.usage", { slotId });
-	assert.equal(dashboard.session?.turns, hasLiveSession ? turns : undefined);
-	assert.equal(api.core.cordis.sessionProjections.snapshot(session, ["sessionStats"]).values.sessionStats?.turns, turns);
+	for (const product of products) {
+		assert.equal(product.enabled, true);
+		assert.equal(product.active, true);
+	}
+	assert.equal(memory!.enabled, false);
+	assert.equal(memory!.active, phase === "seed");
 }
 
 async function readNativeSession(id: string): Promise<Session> {
@@ -113,32 +99,14 @@ try {
 		.flatMap(message => message.content.filter(block => block.type === "text").map(block => block.text));
 	assert.deepEqual(textHistory, messages.slice(0, turns).flatMap((message, idx) => [message, replies[idx]]));
 	if (phase === "seed") {
-		const id = "research-dossier";
-		await call("plugins.install", { id });
-		const { sources } = await call<{ sources: { id: string }[] }>("modules.action", { id, action: "import", files: [
-			{ name: "初测.txt", text: "基线恢复耗时为 42 分钟。" }, { name: "复测.md", text: "复测恢复耗时为 26 分钟。" },
-		] });
-		await call("modules.research", { id, question: "恢复耗时有何差异？", sourceIds: sources.map(s => s.id), useModel: false });
-		await call("plugins.install", { id: "usage-dashboard" });
-		await call("plugins.install", { id: "window-shortcuts" });
-		assert.deepEqual(await call("plugins.shortcuts"), shortcutBinding);
-		await call("plugins.disable", { id: "window-shortcuts" });
 		await call("plugins.disable", { id: "memory" });
+		const profile = JSON.parse(await readFile(profilePath, "utf8"));
+		profile.bundles = { "research-dossier": { version: "1.0.0", enabled: true } };
+		profile.moduleData = { "research-dossier": { records: [{ id: "preserved", text: "升级前保存的示例记录" }] } };
+		await writeFile(profilePath, JSON.stringify(profile));
 	}
-	await assertPlugins(session, !!live, turns);
-	const research = { id: "research-dossier" };
-	const { reports } = await call<{ reports: { id: string; findings: { citations: {
-		sourceId: string; startOffset: number; endOffset: number; quote: string;
-	}[] }[] }[] }>("modules.state", research);
-	assert.equal(reports.length, 1);
-	const seen = new Set<string>();
-	for (const citation of reports[0]!.findings.flatMap(f => f.citations)) {
-		const source = await call<{ text: string; name: string }>("modules.action",
-			{ ...research, action: "source", sourceId: citation.sourceId, reportId: reports[0]!.id });
-		assert.equal(source.text.slice(citation.startOffset, citation.endOffset), citation.quote);
-		seen.add(source.name);
-	}
-	assert.deepEqual([...seen].sort(), ["初测.txt", "复测.md"].sort());
+	await assertPlugins();
+	assert.equal(api.core.ledger!.entries().filter(entry => entry.session_id === session.id).length, turns);
 	await call("slot.close", { slotId });
 	if (proof) assert.equal(await readFile(profilePath, "utf8"), proof.profile);
 	if (phase === "seed") {
@@ -149,10 +117,9 @@ try {
 			profile: await readFile(profilePath, "utf8"), log: await readFile(logFile, "utf8"), logFile } satisfies Proof));
 	} else {
 		const log = await readFile(proof!.logFile, "utf8");
-		if (phase === "reject-old-bundle") assert.equal(log, proof!.log);
-		else assert.ok(log.startsWith(proof!.log), "The original DSH JSONL entries were rewritten");
+		assert.ok(log.startsWith(proof!.log), "The original DSH JSONL entries were rewritten");
 	}
-	console.log(`${phase}: DSH ${version}, ${turns} persisted turns, usage plugin ${phase === "reject-old-bundle" ? "rejected" : "active"}, disabled selections retained`);
+	console.log(`${phase}: DSH ${version}, ${turns} persisted turns, ledger entries and module selections retained`);
 } finally {
 	await api.core.shutdown();
 }

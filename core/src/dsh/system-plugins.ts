@@ -9,6 +9,7 @@ import type { BuiltinModuleId } from "./plugins/catalog.ts";
 export interface InstalledBundle {
 	version: string;
 	enabled: boolean;
+	/** Keep saved distribution data from earlier versions when settings are rewritten. */
 	resource?: InstalledResource;
 }
 

@@ -1,20 +1,14 @@
 import type { Plugin } from "@deepseek-ai/cordis";
 import cordisManifest from "@deepseek-ai/cordis/package.json" with { type: "json" };
 import sessionManifest from "@deepseek-ai/dsh-session/package.json" with { type: "json" };
-import statsManifest from "@deepseek-ai/dsh-session-stats/package.json" with { type: "json" };
-import shortcutsProtocolManifest from "@deepseek-ai/dsh-client-shortcuts/package.json" with { type: "json" };
 import tokenMeterManifest from "@deepseek-ai/dsh-token-meter/package.json" with { type: "json" };
 import llmManifest from "@deepseek-ai/dsh-llm/package.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
+import type { ModuleInterfaceDeclaration } from "../capabilities/module-contracts.ts";
+import type { RuntimeSelection } from "../capabilities/conversation/contracts.ts";
 import type { ModuleHost } from "./desktop-module.ts";
 import { interfaces as workbenchInterfaces } from "../../modules/workbench/interfaces.ts";
 import { interfaces as butterflyInterfaces } from "../../modules/butterfly/interfaces.ts";
-import usageManifest from "./packages/usage-dashboard/package.json" with { type: "json" };
-import shortcutsManifest from "./packages/window-shortcuts/package.json" with { type: "json" };
-import pomodoroManifest from "./packages/pomodoro/package.json" with { type: "json" };
-import learningAssistantManifest from "./packages/learning-assistant/package.json" with { type: "json" };
-import researchDossierManifest from "./packages/research-dossier/package.json" with { type: "json" };
-import experimentCompareManifest from "./packages/experiment-compare/package.json" with { type: "json" };
 
 export const dshVersion: string = sessionManifest.version;
 
@@ -25,61 +19,33 @@ export const builtinCatalog = [
 
 export type BuiltinModuleId = typeof builtinCatalog[number]["id"];
 
-const testedDependencies = new Map([cordisManifest, statsManifest, shortcutsProtocolManifest, tokenMeterManifest, llmManifest]
+const testedDependencies = new Map([cordisManifest, tokenMeterManifest, llmManifest]
 	.map(({ name, version }) => [name, version]));
 
-/** Explicit allowlist of the packages distributed and exercised with this Windows build. */
-export const catalog = [
-	{
-		id: "usage-dashboard",
-		title: "用量仪表盘",
-		description: "查看最近七天的请求、Token 用量和花费。",
-		service: "dfUsageDashboard",
-		manifest: usageManifest,
-	},
-	{
-		id: "window-shortcuts",
-		title: "窗口快捷键",
-		description: "在梦蝶窗口按 Ctrl+Shift+U 打开花费。",
-		service: "dfWindowShortcuts",
-		manifest: shortcutsManifest,
-	},
-	{
-		id: "pomodoro",
-		title: "番茄钟",
-		description: "在独立页面安排专注和休息，记录完成的专注次数。",
-		service: "dfPomodoro",
-		manifest: pomodoroManifest,
-		module: { id: "pomodoro", view: "pomodoro", settings: "pomodoro" },
-	},
-	{
-		id: "learning-assistant",
-		title: "学习助手",
-		description: "根据资料生成讲解和练习，作答后查看反馈和学习记录。",
-		service: "dfLearningAssistant",
-		manifest: learningAssistantManifest,
-		module: { id: "learning-assistant", view: "learning-assistant", settings: "learning-assistant" },
-	},
-	{
-		id: "research-dossier",
-		title: "科研资料整理",
-		description: "按问题整理多份资料，查看引用位置和原文。",
-		service: "dfResearchDossier",
-		manifest: researchDossierManifest,
-		module: { id: "research-dossier", view: "research-dossier" },
-	},
-	{
-		id: "experiment-compare",
-		title: "实验对照",
-		description: "输入两组重复测量，比较均值、变化幅度与原始数值。",
-		service: "dfExperimentCompare",
-		manifest: experimentCompareManifest,
-		module: { id: "experiment-compare", view: "experiment-compare" },
-	},
-] as const;
+export interface CatalogBundle {
+	readonly id: string;
+	readonly title: string;
+	readonly description: string;
+	readonly service: string;
+	readonly manifest: {
+		readonly name: string;
+		readonly version: string;
+		readonly engines: { readonly dsh: string };
+		readonly exports: { readonly ".": string };
+		readonly dsh: { readonly bundle: { readonly patch: string } };
+		readonly peerDependencies: Readonly<Record<string, string>>;
+		readonly dreamflutter?: {
+			readonly interfaces?: ModuleInterfaceDeclaration;
+			readonly conversation?: { readonly runtime?: RuntimeSelection };
+		};
+	};
+	readonly module?: { readonly id: string; readonly view: string; readonly settings?: string };
+}
 
-export type CatalogBundle = typeof catalog[number];
-export type ModuleBundle = Extract<CatalogBundle, { module: object }>;
+export type ModuleBundle = CatalogBundle & { readonly module: NonNullable<CatalogBundle["module"]> };
+
+/** Explicit allowlist of trusted packages bundled by a developer for this build. */
+export const catalog: readonly CatalogBundle[] = [];
 
 /** Resolve the one insert in a bundled DSH manifest; the user's profile only chooses which bundles participate. */
 export async function loadBundle(bundle: CatalogBundle): Promise<Plugin.Object<ModuleHost | undefined> & { inject: string[] }> {

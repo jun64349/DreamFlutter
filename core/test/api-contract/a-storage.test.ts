@@ -244,6 +244,20 @@ test("Git window routes return wire envelopes without committing", async t => {
 	assert.deepEqual([rejected.ok, rejected.code], [false, "changed_since_prepare"]);
 });
 
+test("the packaged clean platform does not use the public update source", async t => {
+	let requests = 0;
+	const api = await startContractHarness(t, { updates: {
+		build: { version: "2.0.0-internal.clean.1", build: "33", platform: process.platform, arch: process.arch, signed: false },
+		fetch: async () => { requests++; throw new Error("unexpected public update request"); },
+	} });
+	const status = await api.call<{ publicUpdatesEnabled: boolean; autoCheckUpdates: boolean }>("updates.status");
+	assert.deepEqual([status.publicUpdatesEnabled, status.autoCheckUpdates], [false, false]);
+	for (const method of ["updates.check", "updates.download", "updates.install"]) {
+		await expectRpcError(api.call(method), "unavailable");
+	}
+	assert.equal(requests, 0);
+});
+
 test("update checks and downloads use an in-memory transport and never install", async t => {
 	const api = await startContractHarness(t);
 	const module = api.core.module(UpdateModule)!;

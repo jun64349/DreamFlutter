@@ -11,7 +11,6 @@ import { McpModule } from "./modules/mcp.ts";
 import { declareMemoryBackup, MemoryModule } from "./modules/memory.ts";
 import { readSystemPlugins } from "./dsh/system-plugins.ts";
 import { PluginManager } from "./dsh/plugins/manager.ts";
-import { CuratedDistribution } from "./dsh/plugins/curated-distribution.ts";
 import { builtinCatalog } from "./dsh/plugins/catalog.ts";
 import { ContextModule } from "./modules/context.ts";
 import { Providers } from "./modules/providers.ts";
@@ -65,8 +64,8 @@ export function buildCore(options: CoreOptions): Core {
 	}
 	const conversations = new ModuleConversations(core, llm);
 	core.use(conversations, "dfModuleConversations", ["dfDsh"]);
-	const pluginManager = new PluginManager(core, plugins, llm, new CuratedDistribution(options.updates), conversations);
-	core.use(pluginManager, "dfPluginManager", ["dfModuleConversations", "dfLedger"]);
+	const pluginManager = new PluginManager(core, plugins, llm, conversations, options.updates);
+	core.use(pluginManager, "dfPluginManager", ["dfModuleConversations"]);
 	core.use(new ContextModule(core, llm), "dfContext", ["dfGateway"]);
 	core.use(new SkillsModule(core, llm), "dfSkills", ["dfGateway"]);
 	const tasks = new TasksModule(core);

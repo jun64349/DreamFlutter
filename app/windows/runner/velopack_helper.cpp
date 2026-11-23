@@ -2,7 +2,9 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -50,16 +52,21 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (command == L"startup") {
       if (argc != 4) return 2;
+      std::ifstream manifest(root / L"current" / L"sq.version", std::ios::binary);
+      const std::string contents((std::istreambuf_iterator<char>(manifest)), std::istreambuf_iterator<char>());
+      const wchar_t* packId = contents.find("<id>DreamFlutterClean</id>") != std::string::npos ? L"DreamFlutterClean" : L"DreamFlutter";
+      const auto launcher = root / (std::wstring(packId) + L".exe");
+      if (!fs::is_regular_file(launcher)) throw std::runtime_error("Cannot find installed launcher");
       HKEY key{};
       if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, nullptr, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS) return 1;
       LSTATUS result;
-      const std::wstring value = L"\"" + (root / L"DreamFlutter.exe").wstring() + L"\" --start-hidden";
+      const std::wstring value = L"\"" + launcher.wstring() + L"\" --start-hidden";
       wchar_t existing[32768]{}; DWORD size = sizeof(existing), type = 0;
-      const LSTATUS present = RegQueryValueExW(key, L"DreamFlutter", nullptr, &type, reinterpret_cast<BYTE*>(existing), &size);
+      const LSTATUS present = RegQueryValueExW(key, packId, nullptr, &type, reinterpret_cast<BYTE*>(existing), &size);
       if (present == ERROR_SUCCESS && (type != REG_SZ || _wcsicmp(existing, value.c_str()) != 0)) { RegCloseKey(key); return 1; }
       if (std::wstring(argv[3]) == L"enable") {
-        result = RegSetValueExW(key, L"DreamFlutter", 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()), static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
-      } else result = RegDeleteValueW(key, L"DreamFlutter");
+        result = RegSetValueExW(key, packId, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()), static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+      } else result = RegDeleteValueW(key, packId);
       RegCloseKey(key); return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND ? 0 : 1;
     }
     if (argc < 5) return 2;

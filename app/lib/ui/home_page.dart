@@ -47,13 +47,6 @@ class _HomePageState extends State<HomePage> {
     if (event is! KeyDownEvent) return false;
     final agent = AgentScope.read(context);
     final keys = HardwareKeyboard.instance;
-    if (Platform.isWindows && event.physicalKey == PhysicalKeyboardKey.keyU &&
-        !keys.isMetaPressed && !keys.isAltPressed && agent.backend.isConnected &&
-        (ModalRoute.of(context)?.isCurrent ?? true) && !agent.section.isOverlay &&
-        agent.desktopPlugins.opensSpending('KeyU', control: HeldKeys.control, shift: HeldKeys.shift)) {
-      agent.showSection(AppSection.spending);
-      return true;
-    }
     if (event.logicalKey == LogicalKeyboardKey.escape && agent.section.isOverlay &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       agent.showSection(agent.baseSection);

@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 import { ModuleLinks, type describeProducts, type ModuleDataFormat, type ModuleDataLinks } from "../../src/dsh/capabilities/module-contracts.ts";
 import type { Client } from "../../src/core.ts";
 import type { DesktopModule } from "../../src/dsh/plugins/desktop-module.ts";
@@ -13,19 +9,13 @@ import { startContractHarness, expectRpcError } from "./harness.ts";
 const docs = new URL("../../../docs/", import.meta.url);
 const slug = (name: string) => name.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/g, "-");
 
-test("each product declares the default capabilities and only transfers an explicitly previewed report", async t => {
-	const release = await mkdtemp(join(tmpdir(), "df-interfaces-"));
-	t.after(() => rm(release, { recursive: true, force: true }));
-	const version = "2.0.0-preview.3";
-	await writeFile(join(release, "build-info.json"), JSON.stringify({ version, build: "32", platform: "win32", arch: "x64" }));
-	const packFeed = fileURLToPath(new URL("../../../scripts/package-curated-modules.mjs", import.meta.url));
-	execFileSync(process.execPath, [packFeed, version, release], { windowsHide: true });
-	const api = await startContractHarness(t, { dshWorkbench: true, updates: { appRoot: release } });
+test("this build declares the shared capabilities for both built-in products", async t => {
+	const api = await startContractHarness(t, { dshWorkbench: true });
 	const discover = () => api.call<ReturnType<typeof describeProducts>>("modules.contracts", {});
 	const initial = await discover();
 	assert.equal(initial.version, 1);
 	const products = initial.modules.map(product => product.id);
-	assert.deepEqual(products.sort(), ["butterfly", "experiment-compare", "learning-assistant", "pomodoro", "research-dossier", "workbench"]);
+	assert.deepEqual(products.sort(), ["butterfly", "workbench"]);
 	const pluginList = await api.call<{plugins: {id: string; module?: {id: string}}[]}>("plugins.list");
 	assert.deepEqual(pluginList.plugins.flatMap(row => row.module ? [row.module.id] : []).sort(), products);
 	assert.deepEqual(initial.lifecyclePhases, ["not-installed", "disabled", "active", "unavailable"]);
@@ -59,71 +49,25 @@ test("each product declares the default capabilities and only transfers an expli
 		for (const reference of business.docs) await verifyReference(reference);
 	}
 	assert.equal(api.faux.state.callCount, 0, "discovering any of the products does not request a model");
-	const study = "dreamflutter.study-material@1";
-	const sourceId = "research-dossier", targetId = "learning-assistant";
-	const optional = initial.modules.find(row => row.id === "pomodoro")!;
-	assert.equal(optional.interfaces.links.status, "reserved");
-	assert.equal(optional.foundation.agentLoop.status, "inactive");
-	for (const id of [sourceId, targetId, "pomodoro"]) await api.call("plugins.install", {id});
-	await api.call("plugins.sync", { directory: release });
-	await api.call("plugins.install", { id: "experiment-compare" });
-	const live = await discover();
-	const dossier = live.modules.find(product => product.id === sourceId)!;
-	assert.equal(dossier.foundation.agentLoop.status, "available");
-	assert.deepEqual(dossier.interfaces.data.exports, [study]);
-	assert.deepEqual(live.modules.find(row => row.id === targetId)!.interfaces.data.imports, [study]);
-	const timer = live.modules.find(product => product.id === "pomodoro")!;
-	assert.equal(timer.foundation.memory.status, "available");
-	assert.equal(timer.interfaces.business.status, "available");
-	const timerActions = timer.interfaces.business.actions.find(item => item.method === "modules.action")?.values;
-	assert.deepEqual(timerActions, ["start", "pause", "resume", "reset"]);
-	for (const [action, status] of [["start", "running"], ["pause", "paused"], ["resume", "running"], ["reset", "idle"]]) {
-		const timerState = await api.call<{ status: string; phase: string }>("modules.action", {id:"pomodoro", action});
-		assert.equal(timerState.status, status);
-		assert.ok(timer.interfaces.business.states.find(item => item.field === "status")?.values.includes(timerState.status));
-		assert.ok(timer.interfaces.business.states.find(item => item.field === "phase")?.values.includes(timerState.phase));
+	for (const product of initial.modules) {
+		assert.equal(product.foundation.agentLoop.status, "available");
+		assert.equal(product.foundation.memory.status, "available");
+		assert.equal(product.interfaces.links.status, "reserved");
+		assert.deepEqual(product.interfaces.data.exports, []);
+		assert.deepEqual(product.interfaces.data.imports, []);
 	}
-	const experiments = live.modules.find(product => product.id === "experiment-compare")!.interfaces.business;
-	const comparison = await api.call<{presets: {id: string; lowerIsBetter: boolean}[]}>("modules.state", {id:"experiment-compare"});
-	const metric = comparison.presets[0]!;
-	for (const [baseline, candidate, outcome] of [[2, 2, "same"], [2, metric.lowerIsBetter ? 1 : 3, "improved"], [2, metric.lowerIsBetter ? 3 : 1, "regressed"]]) {
-		const { records } = await api.call<{records: {outcome: string}[]}>("modules.action", {id:"experiment-compare", action:"compare", title:"合成对照", metric:metric.id, baseline:[baseline], candidate:[candidate]});
-		assert.equal(records[0]!.outcome, outcome);
-		assert.ok(experiments.states[0]!.values.includes(records[0]!.outcome));
-	}
-	const source = await api.call<{sources: {id:string}[]}>("modules.action", {id:sourceId, action:"import", files:[
-		{name:"甲组.txt",text:"高温时压力测得 16 MPa。"}, {name:"乙组.txt",text:"高温时压力测得 22 MPa。"},
-	]});
-	const report = await api.call<{reports:{id:string}[]}>("modules.research", {id:sourceId,sourceIds:source.sources.map(row => row.id),question:"两组的高温压力相差多少？"});
-	const resourceId = report.reports[0]!.id;
-	const owner = await api.call<{sessionId:string}>("modules.conversation.open", {moduleId:sourceId,resourceId});
-	await api.call("modules.conversation.memory.remember",{moduleId:sourceId,sessionId:owner.sessionId,content:"只在科研里的内部标记",scope:"module"});
-	const params = {sourceId,targetId,resourceId,schema:study};
-	type Preview = {ticket:string;data:{title:string;text:string}};
-	const preview = await api.call<Preview>("modules.links.preview",params);
-	assert.deepEqual(Object.keys(preview.data).sort(), ["text","title"]);
-	assert.match(preview.data.text,/甲组|乙组/);
-	assert.ok(!preview.data.text.includes("内部标记"));
-	const another = await api.connect();
-	await expectRpcError(another.call("modules.links.apply",{ticket:preview.ticket}),"expired");
-	await expectRpcError(api.call("modules.links.preview",{...params,schema:"dreamflutter.study-material@2"}),"incompatible");
-	await expectRpcError(api.call("modules.links.preview",{...params,targetId:"pomodoro"}),"incompatible");
-	const receipt = await api.call<{resourceId:string}>("modules.links.apply",{ticket:preview.ticket});
-	assert.deepEqual(await api.call("modules.links.apply",{ticket:preview.ticket}),receipt);
-	const previewAgain = await api.call<Preview>("modules.links.preview",params);
-	assert.deepEqual(await api.call("modules.links.apply",{ticket:previewAgain.ticket}),receipt);
-	const saved = await api.call<{record:{content:string}}>("modules.action",{id:targetId,action:"get",recordId:receipt.resourceId});
-	assert.equal(saved.record.content,preview.data.text);
-	await api.call("plugins.disable",{id:sourceId});
-	assert.equal((await discover()).modules.find(product => product.id === sourceId)!.interfaces.business.status, "inactive");
-	await expectRpcError(api.call("modules.links.apply",{ticket:preview.ticket}),"unavailable");
-	await api.call("plugins.enable",{id:sourceId});
-	await expectRpcError(api.call("modules.links.apply",{ticket:preview.ticket}),"conflict");
-	const failed = await api.call<Preview>("modules.links.preview",params);
-	await api.call("modules.action",{id:sourceId,action:"deleteReport",reportId:resourceId});
-	await expectRpcError(api.call("modules.links.apply",{ticket:failed.ticket}),"not_found");
-	const path = process.env.DREAMFLUTTER_INTERFACE_SAMPLE;
-	if (path) await writeFile(path, JSON.stringify({version:1, discovery:live, preview:{params, result:preview}, receipt},null,2)+"\n");
+	await expectRpcError(api.call("modules.links.preview", {
+		sourceId: "workbench", targetId: "butterfly", resourceId: "module", schema: "fixture.record@1",
+	}), "incompatible");
+	await expectRpcError(api.call("modules.links.apply", { ticket: "missing" }), "expired");
+	await api.call("plugins.disable", { id: "workbench" });
+	const disabled = (await discover()).modules.find(product => product.id === "workbench")!;
+	assert.equal(disabled.lifecycle.phase, "disabled");
+	assert.equal(disabled.foundation.agentLoop.status, "inactive");
+	assert.equal(disabled.interfaces.business.status, "inactive");
+	assert.equal((await discover()).modules.find(product => product.id === "butterfly")?.lifecycle.phase, "active");
+	await api.call("plugins.enable", { id: "workbench" });
+	assert.equal((await discover()).modules.find(product => product.id === "workbench")?.lifecycle.phase, "active");
 });
 
 test("the link host accepts a new nested data format from the endpoints' declarations", t => {

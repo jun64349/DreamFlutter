@@ -26,7 +26,7 @@ export interface BusinessDefinition {
 	docs: readonly string[];
 }
 
-interface Definition {
+export interface ModuleInterfaceDeclaration {
 	resource?: string;
 	memory?: string;
 	state?: string[];
@@ -45,12 +45,11 @@ interface Product {
 	conversation?: { version: number; runtime: { id: string; version: string }; memory?: string; memoryAvailable?: boolean };
 }
 
-function declaration(id: string): Definition {
+function declaration(id: string): ModuleInterfaceDeclaration {
 	const builtin = builtinCatalog.find(entry => entry.id === id);
 	if (builtin) return builtin.interfaces;
-	const bundle = catalog.find(entry => entry.id === id && "module" in entry);
-	const manifest: { name: string; dreamflutter?: { interfaces?: Definition } } | undefined = bundle?.manifest;
-	return manifest?.dreamflutter?.interfaces ?? {};
+	const bundle = catalog.find(entry => entry.module?.id === id);
+	return bundle?.manifest.dreamflutter?.interfaces ?? {};
 }
 
 /** Describes the installed combination without invoking any capability or reading business data. */

@@ -1,5 +1,7 @@
 # 新 Agent 接手须知（换平台用，2026-11-14）
 
+> 当前 `codex/clean-platform` 是基于 Preview 3 的内部纯净版。先看[交接](HANDOFF.md)、[后台接口](api/module-interfaces.md)与[窗口接入指南](design/plugin-frontend-adaptation.md)。下列预览版为历史基线。
+
 > Windows 2.0.0-preview.3 在 `E:\claude\DreamFlutter-2.0`。开发模块先读[统一模块接口](api/module-interfaces.md)与[会话、工具和记忆](api/module-conversations.md)，再按[版本说明](releases/v2.0.0-preview.3.md)验证。以下记录保留历次版本背景。
 
 > **上一版 Windows 预览为 2.0.0-preview.2。** 1.1.0 的源码已推送至 `codex/v1.1.0`。Windows 模块在 `E:\claude\DreamFlutter-2.0` 开发。先读[预览版说明](releases/v2.0.0-preview.2.md)、[交接记录](HANDOFF.md)与[模块和 Agent 能力接口约定](architecture/module-capabilities.md)。下文为此前版本的工作约定。

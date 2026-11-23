@@ -1,8 +1,6 @@
 import 'dart:io';
 
-import 'package:dreamflutter/state/agent_controller.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:pi_rpc/pi_rpc.dart' show AssistantItem;
@@ -59,7 +57,7 @@ void main() {
             expect(input.contains(note), launch != 1);
             if (launch > 0) expect(input, contains('第1轮窗口验收'));
             if (launch < 2) {
-              agent.openSettings('插件');
+              await h.tap(tester, find.byKey(const ValueKey('desktop-module-nav-manage')));
               final row = find.byKey(const ValueKey('plugin-memory'));
               await h.tap(
                 tester,
@@ -81,76 +79,7 @@ void main() {
         if (root.existsSync()) root.deleteSync(recursive: true);
       }
     },
+    skip: !Platform.isWindows,
     timeout: const Timeout(Duration(minutes: 3)),
-  );
-  testWidgets(
-    'install, use and remove the catalog plugins in the Windows workbench',
-    (tester) async {
-      final harness = (await tester.runAsync(T91Harness.start))!;
-      addTearDown(() => harness.close(tester));
-      await harness.mount(tester);
-      final agent = harness.agent;
-      Future<void> manage() async {
-        agent.openSettings('插件');
-        await harness.wait(
-          tester,
-          () =>
-              find.byKey(const ValueKey('plugin-memory')).evaluate().isNotEmpty,
-        );
-      }
-
-      Future<void> action(String id, String label) async {
-        await harness.tap(
-          tester,
-          find.descendant(
-            of: find.byKey(ValueKey('plugin-$id')),
-            matching: find.text(label),
-          ),
-        );
-      }
-
-      Future<void> shortcut() async {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyU);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await harness.settle(tester);
-      }
-
-      await manage();
-      await action('usage-dashboard', '安装');
-      await action('window-shortcuts', '安装');
-      await action('memory', '停用');
-      expect(find.textContaining('重启梦蝶后停用'), findsOneWidget);
-      final memory = agent.desktopPlugins.entries.singleWhere(
-        (plugin) => plugin.id == 'memory',
-      );
-      expect(memory.active, isTrue);
-      expect(memory.enabled, isFalse);
-      await harness.shot(tester, 'v11-installed-plugins');
-      await action('memory', '启用');
-
-      agent.showSection(AppSection.chat);
-      await harness.settle(tester);
-      await shortcut();
-      expect(agent.section, AppSection.spending);
-      await harness.wait(
-        tester,
-        () => find.text('近 7 天用量').evaluate().isNotEmpty,
-      );
-      await harness.shot(tester, 'v11-plugin-usage');
-
-      await manage();
-      await action('window-shortcuts', '卸载');
-      await action('usage-dashboard', '卸载');
-      agent.showSection(AppSection.chat);
-      await harness.settle(tester);
-      await shortcut();
-      expect(agent.section, AppSection.chat);
-      agent.showSection(AppSection.spending);
-      await harness.settle(tester);
-      expect(find.text('近 7 天用量'), findsNothing);
-    },
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "dreamflutter-core",
   "private": true,
-  "version": "2.0.0-preview.3",
+  "version": "2.0.0-internal.clean.1",
   "description": "DreamFlutter local desktop service with embedded DeepSeek Harness and Cordis system plugins.",
   "type": "module",
   "engines": {
@@ -20,7 +20,6 @@
     "@deepseek-ai/dsh-agent-loop": "0.2.2-rc.5",
     "@deepseek-ai/dsh-attachment": "0.2.2-rc.5",
     "@deepseek-ai/dsh-attachment-local": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-client-shortcuts": "0.2.2-rc.5",
     "@deepseek-ai/dsh-compaction": "0.2.2-rc.5",
     "@deepseek-ai/dsh-compaction-basic": "0.2.2-rc.5",
     "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
@@ -29,7 +28,6 @@
     "@deepseek-ai/dsh-session-persistence": "0.2.2-rc.5",
     "@deepseek-ai/dsh-session-persistence-jsonl": "0.2.2-rc.5",
     "@deepseek-ai/dsh-session-projection": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session-stats": "0.2.2-rc.5",
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
     "@deepseek-ai/dsh-token-meter": "0.2.2-rc.5",
     "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.5",

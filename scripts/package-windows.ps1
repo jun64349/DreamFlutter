@@ -34,7 +34,6 @@ param(
     [AllowEmptyCollection()]
     [string[]]$BuiltinModules = @('workbench', 'butterfly'),
     [switch]$FailStartupForTest,
-    # Add the verified module feed inside the payload for a standalone offline installer.
     [switch]$BundleCuratedFeed,
     # 内测版（第 6 步朋友内测，用户 2026-11-19 定）：激活码一步、只走随想 GPT Pro、不检查更新、沙箱镜像随包。
     [switch]$Beta
@@ -62,6 +61,8 @@ if ($LASTEXITCODE -ne 0) { throw 'The source DSH runtime failed its compatibilit
 $version = ((Select-String -Path "$root\app\pubspec.yaml" -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value)
 $buildNumber = ((Select-String -Path "$root\app\pubspec.yaml" -Pattern '^version:.*\+(\d+)').Matches | Select-Object -First 1).Groups[1].Value
 if ($PackageVersion) { $version = $PackageVersion.TrimStart('v') }
+$cleanPlatform = $version -match '^\d+\.\d+\.\d+-internal\.clean\.\d+$'
+$packId = if ($cleanPlatform) { 'DreamFlutterClean' } else { 'DreamFlutter' }
 if ($FlutterRelease -and -not $SkipBuild) { throw 'Pass -SkipBuild when providing a prebuilt -FlutterRelease.' }
 if ($FailStartupForTest -and (-not $UpdatePackage -or $version -notmatch '^\d+\.\d+\.\d+-test\.\d+$')) { throw 'A deliberately failing build is permitted only for an explicit test update package.' }
 if ($UpdatePackage) {
@@ -183,14 +184,32 @@ DreamFlutter $version（Windows x64 免安装版）
 Write-Host "Done: $target"
 [IO.File]::WriteAllText((Join-Path $target 'build-info.json'), (@{version=$version;build=[string]$buildNumber;platform='win32';arch='x64';signed=$false;failStartup=[bool]$FailStartupForTest;builtinModules=@($BuiltinModules | Select-Object -Unique)} | ConvertTo-Json))
 & $node (Join-Path $PSScriptRoot 'package-curated-modules.mjs') $version (Join-Path $outputRoot 'DreamFlutter-module-feed') --if-supported
-if ($LASTEXITCODE -ne 0) { throw 'Building the verified module feed failed' }
+if ($LASTEXITCODE -ne 0) { throw 'Building the approved module feed failed' }
 if ($BundleCuratedFeed) {
     & $node (Join-Path $PSScriptRoot 'package-curated-modules.mjs') $version (Join-Path $target 'DreamFlutter-module-feed') --if-supported
-    if ($LASTEXITCODE -ne 0) { throw 'Building the standalone offline module feed failed' }
+    if ($LASTEXITCODE -ne 0) { throw 'Building the bundled module feed failed' }
 }
-if (Test-Path -LiteralPath (Join-Path $root 'docs/releases')) { New-Item -ItemType Directory -Force -Path (Join-Path $target 'docs') | Out-Null; Copy-Item -LiteralPath (Join-Path $root 'docs/releases') -Destination (Join-Path $target 'docs/releases') -Recurse -Force }
-Copy-Item -LiteralPath (Join-Path $root 'docs/api') -Destination (Join-Path $target 'docs/api') -Recurse -Force
-foreach ($doc in 'docs/testing/v1.3-plugin-compatibility.md', 'docs/design/plugin-frontend-adaptation.md', 'docs/architecture/module-capabilities.md', 'docs/dev-guide.md') {
+if ($cleanPlatform) {
+    $releaseNotes = Join-Path $root "docs/releases/v$version.md"
+    if (Test-Path -LiteralPath $releaseNotes) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $target 'docs/releases') | Out-Null
+        Copy-Item -LiteralPath $releaseNotes -Destination (Join-Path $target 'docs/releases')
+    }
+} elseif (Test-Path -LiteralPath (Join-Path $root 'docs/releases')) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $target 'docs') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $root 'docs/releases') -Destination (Join-Path $target 'docs/releases') -Recurse -Force
+}
+$developerDocs = @('docs/design/plugin-frontend-adaptation.md', 'docs/architecture/module-capabilities.md', 'docs/dev-guide.md')
+if ($cleanPlatform) {
+    $apiDocs = Join-Path $target 'docs/api'
+    New-Item -ItemType Directory -Force -Path $apiDocs | Out-Null
+    Copy-Item -Path (Join-Path $root 'docs/api/*.md') -Destination $apiDocs
+    $developerDocs += 'docs/api/examples/clean-platform.json'
+} else {
+    Copy-Item -LiteralPath (Join-Path $root 'docs/api') -Destination (Join-Path $target 'docs/api') -Recurse -Force
+    $developerDocs += 'docs/testing/v1.3-plugin-compatibility.md'
+}
+foreach ($doc in $developerDocs) {
     $destination = Join-Path $target $doc
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
     Copy-Item -LiteralPath (Join-Path $root $doc) -Destination $destination
@@ -207,7 +226,16 @@ if ($LASTEXITCODE -ne 0) { throw 'The bundled DSH runtime failed its compatibili
 & "$target\runtime\node.exe" (Join-Path $PSScriptRoot 'verify-dsh-workbench.mjs') (Join-Path $target 'core')
 if ($LASTEXITCODE -ne 0) { throw 'The packaged workbench failed its offline session restart check.' }
 if ($UpdatePackage) {
-    @"
+    if ($cleanPlatform) {
+        @"
+DreamFlutter $version（Windows x64 纯净内测版，未签名）
+
+免安装版解压后可从根目录 $packId.exe 启动，数据写入同级 data。
+安装版请打开 DreamFlutter-Installer.exe，默认安装在 %LOCALAPPDATA%\$packId。第一次启动时请选一个独立的数据目录。
+纯净版可与原安装并存，暂不从公开发布页检查更新。
+"@ | Set-Content -LiteralPath (Join-Path $target '使用说明.txt') -Encoding utf8
+    } else {
+        @"
 DreamFlutter $version（Windows x64 可更新免安装版，测试版未签名）
 从解压后的根目录 DreamFlutter.exe 启动；current 是可替换的程序目录，数据位于根目录 data，不在 current 内。
 已包含本地 DSH 后台、Node.js、蝶君的 Windows 隔离运行器、搜索工具、MinGit 和便携 Python 办公库。本机语音模型在第一次用语音输入时下载。通过设置的“关于”检查、下载、校验并确认安装。
@@ -215,6 +243,7 @@ DreamFlutter $version（Windows x64 可更新免安装版，测试版未签名�
 新版本已经接受用户写入后，不再自动恢复旧备份。请保留更新记录与诊断，按提示处理。
 安装版请运行 DreamFlutter-Installer.exe：先选安装位置（默认 %LOCALAPPDATA%\DreamFlutter），数据位置在第一次启动的向导里选；也可以直接用免安装版。
 "@ | Set-Content -LiteralPath (Join-Path $target '使用说明.txt') -Encoding utf8
+    }
     $env:DOTNET_CLI_HOME = Join-Path $VelopackToolsDir 'dotnet-home'
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
     $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
@@ -224,13 +253,12 @@ DreamFlutter $version（Windows x64 可更新免安装版，测试版未签名�
             throw "Velopack uninstall hook payload missing: $hookFile"
         }
     }
-    & (Join-Path $VelopackToolsDir 'dotnet/dotnet.exe') (Join-Path $VelopackToolsDir 'vpk/tools/net8.0/any/vpk.dll') pack --packId DreamFlutter --packVersion $version --channel win-x64 --runtime win-x64 --packDir $target --mainExe 'app/dreamflutter.exe' --delta None --splashImage (Join-Path $root 'tools/installer/splash.png') --icon (Join-Path $root 'app/windows/runner/resources/app_icon.ico') --outputDir $releases
+    & (Join-Path $VelopackToolsDir 'dotnet/dotnet.exe') (Join-Path $VelopackToolsDir 'vpk/tools/net8.0/any/vpk.dll') pack --packId $packId --packVersion $version --channel win-x64 --runtime win-x64 --packDir $target --mainExe 'app/dreamflutter.exe' --delta None --splashImage (Join-Path $root 'tools/installer/splash.png') --icon (Join-Path $root 'app/windows/runner/resources/app_icon.ico') --outputDir $releases
     if ($LASTEXITCODE -ne 0) { throw 'Velopack packaging failed' }
     # 0.13.1 step 3 (user 2026-11-18): the installer people download asks where to install first,
     # then runs Velopack's Setup.exe --installto (tools/installer).
-    $velopackSetup = Join-Path $releases 'DreamFlutter-win-x64-Setup.exe'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\installer\build.ps1') -Setup $velopackSetup -Out (Join-Path $releases 'DreamFlutter-Installer.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'Building the installer front failed' }
+    $velopackSetup = Join-Path $releases "$packId-win-x64-Setup.exe"
+    & (Join-Path $root 'tools\installer\build.ps1') -Setup $velopackSetup -Out (Join-Path $releases 'DreamFlutter-Installer.exe') -CleanPlatform:$cleanPlatform
     Write-Host "Update package and self-updating portable output: $releases"
 }
 # Robocopy uses 1 for a successful copy; do not leak that as the script's exit code.

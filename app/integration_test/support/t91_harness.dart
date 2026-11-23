@@ -49,10 +49,22 @@ class T91Harness {
   final shots=Directory(p.join(Directory.current.path,'build',const String.fromEnvironment('T91_SHOTS',defaultValue:'t91_shots')))..createSync(recursive:true);
   String get workspace=>info['workspace'] as String;
   String get home=>info['home'] as String;
-  static Future<T91Harness> start({String? persistentRoot,String? nativePackage}) async {
+  static Future<T91Harness> start({
+    String? persistentRoot,
+    String? nativePackage,
+    List<String> recentModules = const [],
+  }) async {
     HeldKeys.askWindows=false;
     final executable = nativePackage == null ? 'node' : p.join(nativePackage,'runtime','node.exe');
-    final process=await Process.start(executable,['--disable-warning=ExperimentalWarning',if(nativePackage!=null) ...['integration_test/support/v11_butterfly_core.ts',nativePackage] else if(persistentRoot==null)'integration_test/support/t91_core.ts' else ...['integration_test/support/v11_core.ts',persistentRoot]],environment:testCoreEnvironment(),includeParentEnvironment:false);
+    final args = [
+      '--disable-warning=ExperimentalWarning',
+      if (nativePackage != null) ...[
+        'integration_test/support/v11_butterfly_core.ts', nativePackage, ?persistentRoot,
+      ] else if (persistentRoot == null) 'integration_test/support/t91_core.ts'
+      else ...['integration_test/support/v11_core.ts', persistentRoot],
+    ];
+    final process = await Process.start(executable, args,
+      environment: testCoreEnvironment(), includeParentEnvironment: false);
     final errors=<String>[];process.stderr.transform(utf8.decoder).listen(errors.add);
     final ready=Completer<Json>();
     process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line){if(line.startsWith('{')&&!ready.isCompleted)ready.complete(asJsonMap(jsonDecode(line)));});
@@ -60,7 +72,14 @@ class T91Harness {
     final info=await ready.future.timeout(Duration(seconds:nativePackage==null?60:110));
     final client=await CoreClient.connect(port:info['port'] as int,token:info['token'] as String);
     final backend=T91Backend(client,Zone.current,nativeSandbox:nativePackage!=null);
-    SharedPreferences.setMockInitialValues({'workspace':info['workspace'],'recentWorkspaces':[info['workspace'],info['other']],'onboarded':true,'migratedToCore':true,'themeMode':'light'});
+    SharedPreferences.setMockInitialValues({
+      'workspace': info['workspace'],
+      'recentWorkspaces': [info['workspace'], info['other']],
+      'recentProductModules': recentModules,
+      'onboarded': true,
+      'migratedToCore': true,
+      'themeMode': 'light',
+    });
     final agent=AgentController(preferences:await Preferences.load(),backend:backend,sessionStore:SessionStore(sessionsDir:info['sessions'] as String));
     return T91Harness(process,backend,info,agent,errors);
   }
@@ -69,7 +88,8 @@ class T91Harness {
   Future<void> mount(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(1400,950));
     await tester.pumpWidget(RepaintBoundary(key:capture,child:DreamFlutterApp(controller:agent)));
-    await tester.runAsync(agent.init);await wait(tester,()=>agent.isReady);
+    await tester.runAsync(agent.init);
+    await wait(tester, () => !agent.builtinAvailable('workbench') || agent.isReady);
   }
   Future<void> tick(WidgetTester tester,[int ms=60]) async {
     await tester.runAsync(()=>Future<void>.delayed(Duration(milliseconds:ms)));

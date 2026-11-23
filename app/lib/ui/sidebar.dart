@@ -260,7 +260,7 @@ class _ModuleNavigation extends StatelessWidget {
             label: '模块管理',
             icon: const ProtoIcon('hub', size: 15),
             selected: false,
-            onTap: () => agent.openSettings('插件'),
+            onTap: () => agent.openSettings('模块管理'),
           ),
           const SizedBox(height: 2),
         ],

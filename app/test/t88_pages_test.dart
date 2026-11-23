@@ -50,7 +50,7 @@ void main(){
     expect(pageText('运行项目的检查'), findsOneWidget);
     expect(pageText('有空看看'), findsNothing);
   });
-  testWidgets('seven settings groups, search advanced settings, blur save and inline error',(t)async{
+  testWidgets('settings pages, search advanced settings, blur save and inline error',(t)async{
     await start(t);f.agent.showSection(AppSection.settings);await t.pumpAndSettle();
     final groups=find.byType(DropdownButtonFormField<String>);
     if(groups.evaluate().isNotEmpty){await t.tap(groups);await t.pumpAndSettle();}
@@ -59,7 +59,18 @@ void main(){
     final nameField=find.descendant(of:find.byKey(const ValueKey('userName')),matching:find.byType(TextField));
     await t.enterText(nameField,'小周');await t.pump();await t.tap(find.widgetWithText(TextField,'搜索设置'));await t.pumpAndSettle();expect(f.backend.settings['userName'],'小周');
     await t.enterText(find.widgetWithText(TextField,'搜索设置'),'记忆频率');await t.pumpAndSettle();expect(find.text('什么时候记'),findsWidgets);
-    await t.enterText(find.widgetWithText(TextField,'搜索设置'),'每天花费上限');await t.pumpAndSettle();await t.tap(find.byType(MenuAnchor).last);await t.pumpAndSettle();await t.tap(find.text('自定义…'));await t.pumpAndSettle();await t.enterText(find.descendant(of:find.byType(AutoSaveField),matching:find.byType(TextField)).last,'-1');await t.pump();await t.tap(find.widgetWithText(TextField,'搜索设置'));await t.pumpAndSettle();expect(find.textContaining('请输入有效'),findsOneWidget);
+    final search = find.widgetWithText(TextField, '搜索设置');
+    for (final keyword in ['字号', '缩放']) {
+      await t.enterText(search, keyword);
+      await t.pumpAndSettle();
+      expect(find.text('外观 › 界面'), findsOneWidget);
+      expect(find.text('通用 › 界面'), findsNothing);
+    }
+    await t.enterText(search, '每天花费上限');
+    await t.pumpAndSettle();
+    expect(find.text('模型 › 花费上限'), findsOneWidget);
+    expect(find.text('工作台 › 花费上限'), findsNothing);
+    await t.tap(find.byType(MenuAnchor).last);await t.pumpAndSettle();await t.tap(find.text('自定义…'));await t.pumpAndSettle();await t.enterText(find.descendant(of:find.byType(AutoSaveField),matching:find.byType(TextField)).last,'-1');await t.pump();await t.tap(search);await t.pumpAndSettle();expect(find.textContaining('请输入有效'),findsOneWidget);
   });
   testWidgets('wizard preserves the name and project folder when going back', (t) async {
     var completed = false;

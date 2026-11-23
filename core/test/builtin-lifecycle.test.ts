@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import test from "node:test";
@@ -49,48 +48,19 @@ test("preinstalled products can be deactivated immediately and remember their pr
 	await call("slot.open", { cwd: t.workspace });
 });
 
-test("the developer's release can omit both products and Learning Assistant retains the default Agent and restart-scoped memory", { timeout: 25_000 }, async context => {
-	let t = await startTestCore(undefined, { builtinModules: [], dshWorkbench: true });
+test("a developer's build can omit both products and retain the DSH and memory services", async context => {
+	const t = await startTestCore(undefined, { builtinModules: [], dshWorkbench: true });
 	context.after(() => t.cleanup());
 	const list = await t.core.call("plugins.list", {}) as Plugins;
 	assert.equal(list.builtinLifecycleVersion, 1);
-	assert.ok(!list.plugins.some(row => ["butterfly", "workbench"].includes(row.id)));
+	assert.deepEqual(list.plugins.map(row => row.id), ["memory"]);
 	assert.ok(t.core.dshBackend);
-	await assert.rejects(t.core.call("modules.conversation.open", { moduleId: "workbench", resourceId: "module" }), { code: "unavailable" });
-	await assert.rejects(t.core.call("modules.conversation.open", { moduleId: "butterfly", resourceId: "module" }), { code: "unavailable" });
-	await assert.rejects(t.core.call("plugins.enable", { id: "butterfly" }), { code: "not_found" });
+	assert.ok(t.core.cordis.get("dfMemory"));
+	for (const moduleId of ["workbench", "butterfly"]) {
+		await assert.rejects(t.core.call("modules.conversation.open", { moduleId, resourceId: "module" }), { code: "unavailable" });
+		await assert.rejects(t.core.call("plugins.enable", { id: moduleId }), { code: "not_found" });
+	}
 	await assert.rejects(t.core.call("slot.open", { cwd: t.workspace }), { code: "unavailable" });
-	const active = await t.core.call("plugins.install", { id: "pomodoro" }) as Plugins;
-	assert.equal(active.plugins.find(row => row.id === "pomodoro")?.active, true);
-	assert.ok(await t.core.call("modules.state", { id: "pomodoro" }));
-	const moduleId = "learning-assistant";
-	await t.core.call("plugins.install", { id: moduleId });
-	const { record } = await t.core.call("modules.action", { id: moduleId, action: "add", title: "试读", content: "绿色档案。" }) as { record: { id: string } };
-	const open = () => t.core.call("modules.conversation.open", { moduleId, resourceId: record.id }, t.client) as Promise<{ sessionId: string }>;
-	const { sessionId } = await open();
-	const turn = async (text: string) => {
-		const turnId = randomUUID();
-		await t.core.call("modules.conversation.send", { moduleId, sessionId, turnId, text }, t.client);
-		const ended = await t.waitFor(() => t.messages.find(event => event.event === "module.conversation" && event.kind === "finished" && event.turnId === turnId), 6000);
-		assert.match(JSON.stringify(ended), /绿色/);
-	};
-	t.respond(fauxAssistantMessage("绿色来自原始资料。"));
-	await turn("资料提到了什么？");
-	const memory = (await t.core.call("plugins.disable", { id: "memory" }) as Plugins).plugins.find(row => row.id === "memory");
-	assert.deepEqual([memory?.enabled, memory?.active, memory?.restartRequired], [false, true, true]);
-	t.respond(fauxAssistantMessage("重启前仍可查看绿色资料。"));
-	await turn("目前还能读到什么？");
-	t = await t.reopen();
-	assert.equal((await open()).sessionId, sessionId);
-	const before = t.faux.state.callCount;
-	await assert.rejects(t.core.call("modules.conversation.send", { moduleId, sessionId, turnId: randomUUID(), text: "解释绿色" }, t.client), { code: "unavailable" });
-	assert.equal(t.faux.state.callCount, before);
-	assert.match(JSON.stringify(await t.core.call("modules.action", { id: moduleId, action: "get", recordId: record.id })), /绿色档案/);
-	await t.core.call("plugins.enable", { id: "memory" });
-	t = await t.reopen();
-	assert.equal((await open()).sessionId, sessionId);
-	t.respond(fauxAssistantMessage("恢复记忆后继续读取绿色资料。"));
-	await turn("继续我们刚才的问题。");
 });
 
 test("stopping active Workbench leaves Butterfly running, and pausing Butterfly before a tool starts resumes without a prompt to verify", { timeout: 22_000 }, async context => {

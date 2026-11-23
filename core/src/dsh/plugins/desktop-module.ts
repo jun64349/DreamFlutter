@@ -23,8 +23,4 @@ export interface DesktopModule {
 	snapshot(): object;
 	action(params: Params): object;
 	settings(params: Params): object;
-	review?(): Promise<object>;
-	learn?(params: Params): Promise<object>;
-	research?(params: Params): Promise<object>;
-	extractFile?(params: Params): Promise<{ text: string }>;
 }

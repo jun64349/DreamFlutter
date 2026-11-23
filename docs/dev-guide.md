@@ -15,7 +15,7 @@
 
 独立产品模块按稳定的模块 ID 建一个目录 `core/src/dsh/plugins/packages/<module-id>/`。模块入口、清单、私有业务逻辑、格式转换和独占的脚本或资源都放在里面。确实被多个模块使用的会话、记忆、权限、存储等能力由各自的平台目录维护，通过公开接口供模块调用。宿主在目录中登记模块，在管理器里按能力分派；其他模块不得跨目录导入它的私有文件。一个模块组合多个插件时，由模块入口装配它们，目录按实际需要划分，简单模块无需创建空的子目录。
 
-以 `research-dossier` 为例，从[模块入口](../core/src/dsh/plugins/packages/research-dossier/index.ts)可以找到资料、证据和汇总流程；[文件提取器](../core/src/dsh/plugins/packages/research-dossier/research-file.ts)及其[Python 脚本](../core/src/dsh/plugins/packages/research-dossier/assets/research-extract.py)也归它管理。共享的 Python 运行环境仍由平台工具链提供。排查导入问题时，可以从 `modules.extractResearchFile`、模块 ID、提取器一路查到脚本，然后复跑[文件格式测试](../core/test/research-file.test.ts)和[科研流程测试](../core/test/research-dossier.test.ts)。
+通过[发行目录](../core/src/dsh/plugins/catalog.ts)定位模块，再从[宿主接口](../core/src/dsh/plugins/desktop-module.ts)找到其状态、数据、动作和事件。诊断涉及用户数据时记录模块 ID、任务或会话 ID。纯净版可用[内置模块契约回归](../core/test/api-contract/module-interfaces.test.ts)复核基础接口。
 
 测试、样例输入和验收输出分别放在测试目录与对应版本的验收目录。新增同模块的多份测试可统一放在 `core/test/<module-id>/`；沿用已有测试入口时在开发文档中列出。用户档案和运行日志写在平台管理的数据目录。新模块的诊断应能按模块 ID 检索，涉及会话或任务时一并记录相应标识。[模块接口、权限与更新规则](architecture/module-capabilities.md)
 

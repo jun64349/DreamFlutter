@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../state/agent_controller.dart' show AppSection;
-import '../state/desktop_plugins.dart';
 import 'agent_scope.dart';
 import 'sidebar_nav_row.dart';
 
@@ -58,7 +57,7 @@ class DesktopModuleSidebarItem extends StatelessWidget {
 mixin DesktopModuleSectionScroll<T extends StatefulWidget> on State<T> {
   (int, GlobalKey)? _lastReveal;
 
-  void revealModuleSection(DesktopModuleView view, GlobalKey? anchor) {
+  void revealModuleSection(String view, GlobalKey? anchor) {
     if (anchor == null) return;
     final agent = AgentScope.of(context);
     bool isVisible() => agent.section == AppSection.desktopModule &&
