@@ -1,8 +1,10 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('Install', 'Window', 'Click', 'Close', 'Restart', 'Uninstall', 'CheckIsolation')][string]$Phase,
+    [Parameter(Mandatory = $true)][ValidateSet('Install', 'Window', 'Click', 'Close', 'Restart', 'Uninstall', 'InteractiveUninstall', 'KeepDataUninstall', 'CheckIsolation')][string]$Phase,
     [Parameter(Mandatory = $true)][string]$Output,
     [Parameter(Mandatory = $true)][string]$TestRoot,
-    [string]$DisplayName = 'DreamFlutterClean',
+    [ValidateSet('DreamFlutterClean','DreamFlutter')][string]$PackageId = 'DreamFlutterClean',
+    [string]$DisplayName = $PackageId,
+    [switch]$WithRunningCore,
     [string]$Label,
     [string]$Screenshot,
     [int]$X = -1,
@@ -15,13 +17,13 @@ $root = [IO.Path]::GetFullPath($TestRoot)
 if ((Split-Path -Leaf $root) -notmatch '^df-clean-install-[a-f0-9]{8}$') {
     throw 'Use a new, disposable df-clean-install-<8 hex digits> directory.'
 }
-$install = Join-Path $root 'installation/DreamFlutterClean'
+$install = Join-Path $root ("installation/" + $PackageId)
 $runner = Join-Path $install 'current/app/dreamflutter.exe'
 $data = Join-Path $install 'data'
 $receipt = Join-Path $outputRoot 'verification/install.json'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$testKey = Join-Path $uninstallKey 'DreamFlutterClean'
+$testKey = Join-Path $uninstallKey $PackageId
 $menu = [Environment]::GetFolderPath('Programs')
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')
 $oldPointer = Join-Path $env:APPDATA 'DreamFlutter/installation.json'
@@ -167,35 +169,95 @@ function Capture([IntPtr]$Handle, [string]$Path) {
     }
 }
 
+function InstalledCore {
+    $discovery = Join-Path $data 'core.json'
+    if (!(Test-Path -LiteralPath $discovery)) { return }
+    try {
+        $entry = Get-Content -LiteralPath $discovery -Raw | ConvertFrom-Json
+        $process = Get-Process -Id $entry.pid -ErrorAction Stop
+        if ($process.Path -eq (Join-Path $install 'current/runtime/node.exe') -and
+            (Get-Content -LiteralPath (Join-Path $data 'core.lock') -Raw).Trim() -eq [string]$process.Id) { return $process }
+    } catch { return }
+}
+
+function Request-KeepData($WindowId) {
+    $entry = Get-Content -LiteralPath (Join-Path $data 'core.json') -Raw | ConvertFrom-Json
+    $ws = [Net.WebSockets.ClientWebSocket]::new()
+    $cancel = [Threading.CancellationTokenSource]::new(20000)
+    try {
+        $ws.Options.SetRequestHeader('Authorization', "Bearer $($entry.token)")
+        $ws.Options.Proxy = $null
+        $ws.ConnectAsync([uri]"ws://127.0.0.1:$($entry.port)", $cancel.Token).GetAwaiter().GetResult() | Out-Null
+        $json = @{ id=1; method='uninstall.start'; params=@{ keepData=$true; windowPid=$WindowId } } | ConvertTo-Json -Compress
+        $message = [ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($json))
+        $ws.SendAsync($message, 'Text', $true, $cancel.Token).GetAwaiter().GetResult() | Out-Null
+        $buffer = [ArraySegment[byte]]::new([byte[]]::new(65536))
+        do {
+            $stream = [IO.MemoryStream]::new()
+            try {
+                do {
+                    $chunk = $ws.ReceiveAsync($buffer, $cancel.Token).GetAwaiter().GetResult()
+                    if ($chunk.MessageType -eq 'Close') { throw 'Core closed before acknowledging uninstall.' }
+                    $stream.Write($buffer.Array, 0, $chunk.Count)
+                } until ($chunk.EndOfMessage)
+                $reply = [Text.Encoding]::UTF8.GetString($stream.ToArray()) | ConvertFrom-Json
+            } finally { $stream.Dispose() }
+        } until ($reply.id -eq 1)
+        if (!$reply.result.started) { throw "Core declined the uninstall request ($($reply.error.code))." }
+    } finally { $ws.Dispose(); $cancel.Dispose() }
+}
+
+function Confirm-Uninstall($Process, [int]$ButtonId) {
+    $dialog = Wait-Check {
+        $Process.Refresh()
+        if ($Process.HasExited) { throw "Uninstaller exited before showing confirmation ($($Process.ExitCode))." }
+        $hwnd = $Process.MainWindowHandle
+        if ($hwnd -ne [IntPtr]::Zero -and [CleanWindows]::GetDlgItem($hwnd, 6) -ne [IntPtr]::Zero -and
+            [CleanWindows]::GetDlgItem($hwnd, 7) -ne [IntPtr]::Zero) { $hwnd }
+    } 15 'the Windows uninstall confirmation'
+    if ($ButtonId) {
+        $button = [CleanWindows]::GetDlgItem($dialog, $ButtonId)
+        if (![CleanWindows]::PostMessageW($dialog, 0x0111, [IntPtr]$ButtonId, $button)) { throw 'Unable to answer uninstall confirmation.' }
+    }
+}
+
 switch ($Phase) {
     'Install' {
         if (Test-Path -LiteralPath $root) { throw 'Install requires a fresh disposable directory.' }
         if ((Test-Path -LiteralPath $testKey) -or ($cleanLinks | Where-Object { Test-Path -LiteralPath $_ })) {
             throw 'This account already has a clean-platform installation or shortcut.'
         }
+        $startupKey = Get-Item -LiteralPath $runKey -ErrorAction SilentlyContinue
+        if ($PackageId -eq 'DreamFlutter' -and $startupKey -and $startupKey.GetValue('DreamFlutter')) {
+            throw 'A personal DreamFlutter startup entry is already present.'
+        }
         $setup = Join-Path $outputRoot 'Velopack/DreamFlutter-Installer.exe'
         $downloadHash = Hash-File $setup
         if (!$downloadHash) { throw 'The packaged installer is missing.' }
         New-Item -ItemType Directory -Path (Split-Path -Parent $install) -Force | Out-Null
+        New-Item -ItemType Directory -Path (Split-Path -Parent $receipt) -Force | Out-Null
         $result = [ordered]@{ started = [DateTime]::UtcNow.ToString('o'); installerSha256 = $downloadHash; before = Snapshot; root = $root }
         Save-Receipt $result
         $profileEnv = ProtectedProfile
         $timer = [Diagnostics.Stopwatch]::StartNew()
+        if ($WithRunningCore) { $profileEnv.DREAMFLUTTER_DATA = $data }
         $front = Start-Process -PassThru -FilePath $setup -WindowStyle Normal -Environment $profileEnv
         $handle = Wait-Check { $front.Refresh(); if ($front.MainWindowHandle -ne [IntPtr]::Zero) { $front.MainWindowHandle } } 30 'the real installer front'
         $edit = [CleanWindows]::GetDlgItem($handle, 101)
         $button = [CleanWindows]::GetDlgItem($handle, 103)
         if ($edit -eq [IntPtr]::Zero -or $button -eq [IntPtr]::Zero) { throw 'Installer controls were not available.' }
         $result.defaultPath = [CleanWindows]::ReadEdit($edit)
-        if ($result.defaultPath -ne (Join-Path $profileEnv.LOCALAPPDATA 'DreamFlutterClean')) { throw 'Unexpected default installation path.' }
+        if ($result.defaultPath -ne (Join-Path $profileEnv.LOCALAPPDATA $PackageId)) { throw 'Unexpected default installation path.' }
         [CleanWindows]::WriteEdit($edit, $install)
         if ([CleanWindows]::ReadEdit($edit) -ne $install) { throw 'Installer path was not accepted.' }
         Capture $handle $Screenshot
         [CleanWindows]::PostMessageW($handle, 0x0111, [IntPtr]103, $button) | Out-Null
         Wait-Check { Test-Path -LiteralPath $runner -PathType Leaf } 180 'installed application files' | Out-Null
+        if ($WithRunningCore) { New-Item -ItemType Directory -Path (Join-Path $data 'pi') -Force | Out-Null }
         $window = Wait-Check { InstalledWindow } 120 'the installed application window'
         $result.firstWindowMs = $timer.ElapsedMilliseconds
         $result.runnerPid = $window.Id
+        if ($WithRunningCore) { $result.corePid = (Wait-Check { InstalledCore } 60 'installed Core started by Flutter').Id }
         $front.WaitForExit(20000) | Out-Null
         $front.Refresh()
         $result.frontExit = if ($front.HasExited) { $front.ExitCode }
@@ -244,45 +306,104 @@ switch ($Phase) {
         Save-Receipt $result
         Capture $window.MainWindowHandle $Screenshot
     }
-    'Uninstall' {
+    { $_ -in 'Uninstall', 'InteractiveUninstall', 'KeepDataUninstall' } {
         $reg = Get-ItemProperty -LiteralPath $testKey
-        if ($reg.InstallLocation -ne $install -or $reg.DisplayName -ne $DisplayName) {
+        $result = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json -AsHashtable
+        if ($reg.InstallLocation -ne $install -or $reg.DisplayName -ne $DisplayName -or $result.root -ne $root) {
             throw 'Refusing to uninstall an unrelated application.'
         }
-        if (InstalledWindow) { throw 'Exit the test application before uninstalling.' }
-        $uninstaller = Join-Path $install 'Update.exe'
-        if ($reg.QuietUninstallString -ne ('"' + $uninstaller + '" --uninstall --silent')) {
-            throw 'Unexpected registered uninstall command.'
-        }
         $profileEnv = ProtectedProfile
+        if ($reg.UninstallString -notmatch '^"([^"]+)" --interactive "([^"]+)"$' -or $Matches[2] -ne $install) {
+            throw 'Unexpected registered interactive command.'
+        }
+        $uninstaller = $Matches[1]
+        $helperParent = Join-Path $profileEnv.LOCALAPPDATA 'DreamFlutterUninstall'
+        if ((Split-Path -Parent $uninstaller) -ne $helperParent -or
+            (Hash-File $uninstaller) -ne (Hash-File (Join-Path $install 'current/app/dreamflutter_uninstall.exe')) -or
+            $reg.QuietUninstallString -ne ('"' + $uninstaller + '" --quiet "' + $install + '"')) {
+            throw 'The registered uninstaller must match the isolated installation.'
+        }
+        $result.entry = $Phase
+        $window = InstalledWindow
+        $core = InstalledCore
+        if ($Phase -ne 'Uninstall' -and (!$window -or !$core)) { throw 'The real Flutter window and its installed Core must both be running.' }
+        $result.hadWindow = [bool]$window
+        $result.hadCore = [bool]$core
         $timer = [Diagnostics.Stopwatch]::StartNew()
-        $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '--uninstall', '--silent' -PassThru -WindowStyle Hidden -Environment $profileEnv
-        if (!$uninstall.WaitForExit(100000) -or $uninstall.ExitCode -ne 0) { throw 'The real uninstaller did not exit successfully.' }
-        Wait-Check { !(Test-Path -LiteralPath $testKey) } 60 'removal of the isolated registry entry' | Out-Null
-        $result = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json -AsHashtable
+        $ordinaryArgs = '--interactive "' + $install + '"'
+        $sentinel = 'uninstall-proof.txt'
+        if ($Phase -eq 'InteractiveUninstall') {
+            $cancelled = Start-Process $uninstaller $ordinaryArgs -PassThru -Environment $profileEnv
+            Confirm-Uninstall $cancelled 0
+            $duplicate = Start-Process $uninstaller $ordinaryArgs -PassThru -Environment $profileEnv
+            if (!$duplicate.WaitForExit(12000) -or $duplicate.ExitCode -ne 0) { throw 'Second launch did not hand off to the existing confirmation.' }
+            Confirm-Uninstall $cancelled 7
+            if (!$cancelled.WaitForExit(8000) -or $cancelled.ExitCode -ne 0 -or
+                !(Test-Path -LiteralPath $testKey) -or (InstalledCore).Id -ne $core.Id -or (InstalledWindow).Id -ne $window.Id) {
+                throw 'Cancellation did not preserve the running installation.'
+            }
+            $result.duplicateWhileConfirming = $true
+            $result.cancelledWithAppIntact = $true
+            $uninstall = Start-Process $uninstaller $ordinaryArgs -PassThru -Environment $profileEnv
+            Confirm-Uninstall $uninstall 6
+            $timer.Restart()
+            $duplicate = Start-Process $uninstaller $ordinaryArgs -PassThru -Environment $profileEnv
+            if (!$duplicate.WaitForExit(12000) -or $duplicate.ExitCode -ne 0) { throw 'Second launch did not return while uninstalling.' }
+            $result.duplicateWhileRemoving = $true
+        } elseif ($Phase -eq 'Uninstall') {
+            $uninstall = Start-Process $uninstaller ('--quiet "' + $install + '"') -PassThru -WindowStyle Hidden -Environment $profileEnv
+        } else {
+            $testFile = Join-Path $data $sentinel
+            [IO.File]::WriteAllText($testFile, [Guid]::NewGuid().ToString())
+            $result.keptFileSha256 = Hash-File $testFile
+            Request-KeepData $window.Id
+        }
+        if ($uninstall -and (!$uninstall.WaitForExit(150000) -or $uninstall.ExitCode -ne 0)) {
+            throw "Registered uninstaller failed or did not exit ($($uninstall.ExitCode))."
+        }
+        Wait-Check { !(Test-Path -LiteralPath $testKey) -and !(Test-Path -LiteralPath $runner) } 120 'removal of the test application' | Out-Null
         $result.uninstallMs = $timer.ElapsedMilliseconds
+        Wait-Check { !(Test-Path -LiteralPath $uninstaller) } 35 'retirement of the external uninstall helper' | Out-Null
+        $result.removedHelper = $true
         $result.removedRegistry = !(Test-Path -LiteralPath $testKey)
         $result.removedRunner = !(Test-Path -LiteralPath $runner)
         $result.removedData = !(Test-Path -LiteralPath $data)
         $result.removedKnownShortcuts = -not [bool]($cleanLinks | Where-Object { Test-Path -LiteralPath $_ })
         $result.uninstallHook = @(
             Get-ChildItem -LiteralPath $profileEnv.TEMP -Filter 'dreamflutter-uninstall-*' -Directory |
-                ForEach-Object { Get-Content -LiteralPath (Join-Path $_.FullName 'uninstall.jsonl') | ConvertFrom-Json }
+                ForEach-Object {
+                    $log = Join-Path $_.FullName 'uninstall.jsonl'
+                    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ConvertFrom-Json }
+                }
         )
         $result.existingInstallationUnchanged = $result.before -eq (Snapshot)
-        $result.hookCompleted = [bool]($result.uninstallHook | Where-Object { $_.step -eq 'hook' -and $_.status -eq 'ok' })
-        $result.passed = $result.removedRegistry -and $result.removedRunner -and $result.removedData -and $result.removedKnownShortcuts -and $result.existingInstallationUnchanged -and $result.hookCompleted
+        $result.preflightCompleted = @($result.uninstallHook | Where-Object { $_.step -eq 'preflight' -and $_.status -eq 'ok' }).Count -eq 1
+        $result.hookCompleted = @($result.uninstallHook | Where-Object { $_.step -eq 'hook' -and $_.status -eq 'ok' }).Count -eq 1
+        $result.passed = $result.removedRegistry -and $result.removedRunner -and $result.removedData -and
+            $result.removedKnownShortcuts -and $result.existingInstallationUnchanged -and $result.preflightCompleted -and $result.hookCompleted
+        if ($window -and $core) {
+            $result.bothExited = $window.HasExited -and $core.HasExited
+            $result.passed = $result.passed -and $result.bothExited
+        }
+        if ($Phase -eq 'KeepDataUninstall') {
+            $backups = @(Get-ChildItem -LiteralPath (Split-Path -Parent $install) -Filter "$PackageId.preserved-data*" -Directory)
+            $result.preservedOnce = $backups.Count -eq 1 -and
+                (Test-Path -LiteralPath (Join-Path $backups[0].FullName '.dreamflutter-preserved.json')) -and
+                $result.keptFileSha256 -eq (Hash-File (Join-Path $backups[0].FullName $sentinel))
+            $result.passed = $result.passed -and $result.preservedOnce
+        }
         Save-Receipt $result
-        if (!$result.passed) { throw 'The Windows install lifecycle receipt shows an incomplete or conflicting result.' }
-        $result | ConvertTo-Json -Depth 8
+        [IO.File]::WriteAllText((Join-Path $outputRoot "verification/$Phase.json"), ($result | ConvertTo-Json -Depth 10))
+        if (!$result.passed) { throw 'The uninstall receipt shows incomplete removal, preservation, or isolation.' }
+        $result | Select-Object -Property @{n='entry';e={$_.entry}}, @{n='uninstallMs';e={$_.uninstallMs}}, @{n='passed';e={$_.passed}} | Format-List
     }
     'CheckIsolation' {
         $result = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json -AsHashtable
-        if (!$result.removedRegistry -or $result.root -ne $root -or (Test-Path -LiteralPath $testKey)) {
+        if (!$result.passed -or !$result.removedRegistry -or $result.root -ne $root -or (Test-Path -LiteralPath $testKey)) {
             throw 'The isolated install lifecycle must finish before checking the original installation.'
         }
         $result.existingInstallationUnchanged = $result.before -eq (Snapshot)
-        $result.passed = $result.removedRegistry -and $result.removedRunner -and $result.removedData -and $result.removedKnownShortcuts -and $result.existingInstallationUnchanged -and $result.hookCompleted
+        $result.passed = $result.removedRegistry -and $result.removedRunner -and $result.removedData -and $result.removedKnownShortcuts -and $result.existingInstallationUnchanged -and $result.preflightCompleted -and $result.hookCompleted
         Save-Receipt $result
         if (!$result.passed) { throw 'The Windows install lifecycle receipt shows an incomplete or conflicting result.' }
         $result | ConvertTo-Json -Depth 8

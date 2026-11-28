@@ -150,9 +150,9 @@ class SettingsPageState extends State<SettingsPage>{
       '一般': [for (final name in const ['通用','记忆','模型','外观','窗口与通知','数据与安全']) byName[name]!],
       '模块': [
         byName['工作台']!, byName['蝶君']!,
-        for (final plugin in a.desktopPlugins.activeModules)
+        for (final plugin in a.desktopPlugins.activeModuleSettings)
           if (desktopModuleSettingsViews[plugin.module!.settings] case final view?)
-            _SettingsGroup(plugin.title, desktopModuleViews[plugin.module!.view]!.icon, [
+            _SettingsGroup(plugin.title, view.icon, [
               _Setting(view.words, KeyedSubtree(key: ValueKey('desktop-module-settings-${plugin.module!.id}'), child: view.page)),
             ], const [], moduleId: plugin.module!.id),
         if (Platform.isWindows) byName['模块管理']!,

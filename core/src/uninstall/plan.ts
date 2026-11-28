@@ -1,10 +1,13 @@
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, extname, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { lstatSync, readFileSync } from "node:fs";
+import { extname, isAbsolute, join, relative, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { dreamFlutterSessions, MIGRATION_FILE, MOVED_MARKER } from "../backup/backup.ts";
 import { isInside } from "../backup/path-map.ts";
 import { atomicJson, locationFile, readLocationConfig, storageLocations, type StorageKind } from "../storage/locations.ts";
 import { gitWorkspaceRoot, nativePlacementsFile, ownsGitWorkspace, readNativePlacements, type GitWorkspacePlacement } from "../sandbox/appcontainer-placements.ts";
+import { localPath, safePath } from "./path-safety.ts";
+
+export { localPath, safePath } from "./path-safety.ts";
 
 export const keepMarker = "uninstall-keep-data";
 export const preservedReceipt = ".dreamflutter-preserved.json";
@@ -33,23 +36,6 @@ export function relocatePreservedLocations(source: string, destination: string, 
 		if (isInside(source, path)) config.paths[kind as StorageKind] = join(pathRoot, relative(source, path));
 	}
 	atomicJson(locationFile(destination), config);
-}
-
-export function localPath(path: string): string {
-	if (!isAbsolute(path) || path.startsWith("\\\\") || process.platform === "win32" && !/^[A-Za-z]:[\\/]/.test(path)) throw new Error("unsafe_path");
-	const full = resolve(path);
-	if (full === parse(full).root) throw new Error("unsafe_path");
-	return full;
-}
-
-export function safePath(path: string): void {
-	const full = localPath(path);
-	let part = full;
-	while (part !== dirname(part)) {
-		const stat = lstatSync(part, { throwIfNoEntry: false });
-		if (stat && (stat.isSymbolicLink() || resolve(realpathSync(part)).toLowerCase() !== part.toLowerCase())) throw new Error("linked_path");
-		part = dirname(part);
-	}
 }
 
 function read(path: string): string | undefined {

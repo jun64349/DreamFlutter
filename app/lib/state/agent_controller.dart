@@ -2054,6 +2054,9 @@ class AgentController extends ChangeNotifier {
 
   double get sidebarWidth => preferences.sidebarWidth;
   double get panelWidth => preferences.panelWidth;
+  String get teamChatDock => preferences.teamChatDock;
+  double get teamChatWidth => preferences.teamChatWidth;
+  double get teamChatHeight => preferences.teamChatHeight;
 
   Future<void> setSidebarWidth(double width) async {
     await preferences.setSidebarWidth(width);
@@ -2062,6 +2065,21 @@ class AgentController extends ChangeNotifier {
 
   Future<void> setPanelWidth(double width) async {
     await preferences.setPanelWidth(width);
+    _notifyBoth();
+  }
+
+  Future<void> setTeamChatDock(String dock) async {
+    await preferences.setTeamChatDock(dock);
+    _notifyBoth();
+  }
+
+  Future<void> setTeamChatWidth(double width) async {
+    await preferences.setTeamChatWidth(width);
+    _notifyBoth();
+  }
+
+  Future<void> setTeamChatHeight(double height) async {
+    await preferences.setTeamChatHeight(height);
     _notifyBoth();
   }
 

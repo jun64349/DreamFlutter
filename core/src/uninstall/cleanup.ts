@@ -1,4 +1,4 @@
-import { appendFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import { rm } from "node:fs/promises";
@@ -8,6 +8,8 @@ import { unregisterSandbox, type WslRunner } from "../sandbox/sandbox.ts";
 import { isInside } from "../backup/path-map.ts";
 import { keepMarker, planUninstall, preservedReceipt, relocatePreservedLocations, safePath, type DeleteTarget, type LegacyPaths, type UninstallPlan } from "./plan.ts";
 import { gitWorkspaceRoot, ownsGitWorkspace, type GitWorkspacePlacement } from "../sandbox/appcontainer-placements.ts";
+import { locationFile } from "../storage/locations.ts";
+import { UninstallCoreError } from "./stop-core.ts";
 
 type LogEntry = { step: string; status: "start" | "ok" | "skip" | "retry" | "remaining" | "scheduled"; path?: string; reason?: string };
 export type UninstallDeps = {
@@ -22,6 +24,7 @@ export type UninstallDeps = {
 	retireGitWorkspace?(dataDir: string, entry: GitWorkspacePlacement): Promise<void>;
 	remove?(path: string, tree: boolean): Promise<"scheduled" | void>;
 	retryDelayMs?: number;
+	requireCompletePreservation?: boolean;
 };
 
 function recordLog(path: string, entry: LogEntry): void {
@@ -69,7 +72,9 @@ export async function cleanInstallation(root: string, deps: UninstallDeps, exist
 		await deps.stopCore(plan.dataDir);
 		stopped = true;
 		log({ step: "core.stop", status: "ok" });
-	} catch { left("core.stop", plan.dataDir, "core_still_running_or_unverified"); }
+	} catch (error) {
+		left("core.stop", plan.dataDir, error instanceof UninstallCoreError ? error.reason : "core_still_running_or_unverified");
+	}
 	if (stopped) {
 		try { plan = planUninstall(root, deps.legacy, [...(deps.protectedPaths ?? []), dirname(logPath)]); }
 		catch {
@@ -162,21 +167,48 @@ export async function cleanInstallation(root: string, deps: UninstallDeps, exist
 		}
 		if (sandboxReady) sandboxReady = await erase(sandboxTree, SANDBOX_REMOVE_ATTEMPTS, true);
 	}
-	if (stopped && plan.preserveTo) {
+	if (stopped && plan.preserveTo && deps.requireCompletePreservation && remaining.length) {
+		left("preserve", plan.dataDir, "cleanup_incomplete_data_kept");
+	} else if (stopped && plan.preserveTo) {
 		log({ step: "preserve", status: "start", path: plan.preserveTo });
+		let moved = false;
+		let originalLocations: Buffer | undefined;
 		try {
 			safePath(plan.dataDir);
 			safePath(plan.preserveTo);
 			if (lstatSync(plan.preserveTo, { throwIfNoEntry: false })) throw new Error("destination_exists");
+			if (deps.requireCompletePreservation) {
+				const file = locationFile(plan.dataDir);
+				safePath(file);
+				if (lstatSync(file, { throwIfNoEntry: false })) originalLocations = readFileSync(file);
+				if (lstatSync(join(plan.dataDir, preservedReceipt), { throwIfNoEntry: false })) throw new Error("receipt_exists");
+			}
 			if (!sandboxReady && isInside(plan.dataDir, plan.sandboxDir)) {
 				preserveExceptSandbox(plan.dataDir, plan.preserveTo, plan.sandboxDir);
-			} else renameSync(plan.dataDir, plan.preserveTo);
+			} else {
+				renameSync(plan.dataDir, plan.preserveTo);
+				moved = true;
+			}
 			relocatePreservedLocations(plan.dataDir, plan.preserveTo);
 			const nativeWorkspaces = plan.gitWorkspaces?.map(entry => join(gitWorkspaceRoot(entry), "workspace"));
-			writeFileSync(join(plan.preserveTo, preservedReceipt), JSON.stringify({ version: 1, ...(nativeWorkspaces?.length ? { nativeWorkspaces } : {}) }) + "\n", { flag: "wx" });
+			const receiptPath = join(plan.preserveTo, preservedReceipt);
+			const receipt = JSON.stringify({ version: 1, ...(nativeWorkspaces?.length ? { nativeWorkspaces } : {}) }) + "\n";
+			writeFileSync(receiptPath, receipt, { flag: "wx" });
+			if (deps.requireCompletePreservation && readFileSync(receiptPath, "utf8") !== receipt) throw new Error("receipt_unconfirmed");
 			rmSync(join(plan.preserveTo, keepMarker), { force: true });
 			log({ step: "preserve", status: "ok", path: plan.preserveTo });
-		} catch { left("preserve", plan.dataDir, "could_not_move_preserved_data"); }
+		} catch {
+			if (deps.requireCompletePreservation && moved) {
+				try {
+					if (lstatSync(plan.dataDir, { throwIfNoEntry: false })) throw new Error("source_recreated");
+					if (originalLocations) writeFileSync(locationFile(plan.preserveTo), originalLocations);
+					writeFileSync(join(plan.preserveTo, keepMarker), "1\n");
+					rmSync(join(plan.preserveTo, preservedReceipt), { force: true });
+					renameSync(plan.preserveTo, plan.dataDir);
+				} catch { left("preserve", plan.preserveTo, "preserved_data_requires_review"); }
+			}
+			left("preserve", plan.dataDir, "could_not_move_preserved_data");
+		}
 	} else if (stopped) {
 		for (const target of plan.remove) {
 			if (target.kind === "sandbox") continue;

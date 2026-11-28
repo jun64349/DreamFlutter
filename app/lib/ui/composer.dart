@@ -456,12 +456,6 @@ class _ComposerState extends State<Composer> {
     final widgets = agent.extensionWidgets.values.expand((lines) => lines).toList();
     final statuses = agent.extensionStatuses.values.toList();
     final muted = context.text.bodySmall?.copyWith(color: colors.muted);
-    final focusRingOpacity = switch (context.painting.id) {
-      'jiadie' || 'caodie' => .11,
-      'liuguang' => .15,
-      _ => context.painting.isDark ? .14 : .10,
-    };
-
     return TourAnchor('composer', child: Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: widget.home ? homeContentMaxWidth : AppTokens.contentMaxWidth + 48),
@@ -498,24 +492,8 @@ class _ComposerState extends State<Composer> {
                 key: const ValueKey('composer-body'),
                 duration: AppTokens.motion(context, AppTokens.fast),
                 curve: AppTokens.curve,
-                decoration: craftSurfaceDecoration(context,
-                  color: _dragging ? colors.accentSoft : colors.card,
-                  borderColor: _voice?.active == true
-                        ? colors.seal
-                        : _dragging
-                            ? colors.accent
-                            : _focus.hasFocus
-                                ? Color.lerp(colors.border, colors.accent, .5)!
-                                : colors.border,
-                  borderWidth: _dragging ? 1.5 : 1,
-                  radius: 18,
-                  // Recording: a soft seal ring around the box (prototype .composer.rec).
-                  shadows: _voice?.active == true
-                      ? [BoxShadow(color: colors.seal.withValues(alpha: 0.18), spreadRadius: 3)]
-                      : _focus.hasFocus
-                          ? [BoxShadow(color: colors.accent.withValues(alpha: focusRingOpacity), spreadRadius: 3)]
-                          : const [BoxShadow(color: Color(0x0D392F2A), blurRadius: 10, offset: Offset(0, 2))],
-                ),
+                decoration: conversationComposerDecoration(context, focused: _focus.hasFocus,
+                  dragging: _dragging, recording: _voice?.active == true),
                 // The edit rectangle follows the narrow bottom edge (18px
                 // shoulders), leaving the wider top as deliberate whitespace.
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
@@ -575,9 +553,9 @@ class _ComposerState extends State<Composer> {
                     const SizedBox(height: 4),
                     LayoutBuilder(builder: (context, constraints) {
                       if(_voice?.active==true)return VoiceRecordingBar(voice:_voice!);
-                      final mic=_ToolbarButton(icon:'mic',tooltip:'语音输入（${HeldKeys.primaryLabel} + Shift + M）',onTap:agent.isReady?()=>_voice!.start(_controller.text):null);
+                      final mic=ComposerToolbarButton(icon:'mic',tooltip:'语音输入（${HeldKeys.primaryLabel} + Shift + M）',onTap:agent.isReady?()=>_voice!.start(_controller.text):null);
                       final controls = <Widget>[
-                        _ToolbarButton(
+                        ComposerToolbarButton(
                           icon: 'attach',
                           tooltip: supportsImages ? '添加图片' : '当前模型不支持图片',
                           onTap: agent.isReady && supportsImages ? _pickImages : null,
@@ -587,35 +565,10 @@ class _ComposerState extends State<Composer> {
                         if (!agent.sandbox) const IncognitoToggle(),
                         if (!agent.sandbox) const AskBeforeActingToggle(),
                       ];
-                      final geometry = context.painting.craftGeometry;
                       final canSend = hasContent && agent.isReady;
-                      final sendButton = IconButton(
-                        tooltip: showStop ? '停止' : (running ? '插话' : '发送'),
+                      final send = TourAnchor('send', child: ConversationSendButton(
+                        tooltip: showStop ? '停止' : (running ? '插话' : '发送'), stop: showStop,
                         onPressed: showStop ? agent.abort : (canSend ? _send : null),
-                        padding: EdgeInsets.zero,
-                        style: craftControlStyle(
-                          context,
-                          IconButton.styleFrom(
-                            backgroundColor: showStop ? Colors.transparent : colors.accent,
-                            foregroundColor: showStop ? colors.seal : colors.onAccent,
-                            disabledBackgroundColor: colors.sunk,
-                            disabledForegroundColor: colors.muted,
-                            shape: craftButtonShape(geometry),
-                          ),
-                          focusColor: showStop ? colors.seal : colors.onAccent,
-                        ),
-                        icon: ProtoIcon(showStop ? 'stop' : 'send', size: showStop ? 14 : 16, color: showStop ? colors.seal : (canSend ? colors.onAccent : colors.muted)),
-                      );
-                      final send = TourAnchor('send', child: PressFeedback(
-                        enabled: showStop || canSend,
-                        child: SizedBox.square(
-                          dimension: 34,
-                          child: CraftControlMark(
-                            geometry: geometry,
-                            color: canSend && !showStop ? colors.onAccent.withValues(alpha: .22) : Colors.transparent,
-                            child: sendButton,
-                          ),
-                        ),
                       ));
                       // Keep unusually long model/provider names readable on
                       // the home page after the user narrowed it to 900px.
@@ -666,9 +619,64 @@ class _ComposerState extends State<Composer> {
   }
 }
 
+/// Shared by the workbench and module conversations.
+ShapeDecoration conversationComposerDecoration(
+  BuildContext context, {required bool focused, bool dragging = false, bool recording = false}
+) {
+  final colors = context.colors;
+  final focusRingOpacity = switch (context.painting.id) {
+      'jiadie' || 'caodie' => .11,
+      'liuguang' => .15,
+      _ => context.painting.isDark ? .14 : .10,
+    };
+  return craftSurfaceDecoration(context,
+    color: dragging ? colors.accentSoft : colors.card,
+    borderColor: recording ? colors.seal : dragging ? colors.accent :
+        focused ? Color.lerp(colors.border, colors.accent, .5)! : colors.border,
+    borderWidth: dragging ? 1.5 : 1, radius: 18,
+    shadows: recording ? [BoxShadow(color: colors.seal.withValues(alpha: .18), spreadRadius: 3)] :
+        focused ? [BoxShadow(color: colors.accent.withValues(alpha: focusRingOpacity), spreadRadius: 3)] :
+        const [BoxShadow(color: Color(0x0D392F2A), blurRadius: 10, offset: Offset(0, 2))],
+  );
+}
+
+class ConversationSendButton extends StatelessWidget {
+  const ConversationSendButton({super.key, required this.tooltip, required this.onPressed, this.stop = false, this.buttonKey});
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool stop;
+  final Key? buttonKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final geometry = context.painting.craftGeometry;
+    final active = onPressed != null;
+    return PressFeedback(enabled: active, child: SizedBox.square(
+      dimension: 34,
+      child: CraftControlMark(
+        geometry: geometry,
+        color: active && !stop ? colors.onAccent.withValues(alpha: .22) : Colors.transparent,
+        child: IconButton(
+          key: buttonKey, tooltip: tooltip, onPressed: onPressed, padding: EdgeInsets.zero,
+          style: craftControlStyle(context, IconButton.styleFrom(
+            backgroundColor: stop ? Colors.transparent : colors.accent,
+            foregroundColor: stop ? colors.seal : colors.onAccent,
+            disabledBackgroundColor: colors.sunk, disabledForegroundColor: colors.muted,
+            shape: craftButtonShape(geometry),
+          ), focusColor: stop ? colors.seal : colors.onAccent),
+          icon: ProtoIcon(stop ? 'stop' : 'send', size: stop ? 14 : 16,
+            color: stop ? colors.seal : active ? colors.onAccent : colors.muted),
+        ),
+      ),
+    ));
+  }
+}
+
 /// 原型 .ib：30 方、圆角 8 的细线图标钮（回形针、麦克风）。
-class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({required this.icon, required this.tooltip, required this.onTap});
+class ComposerToolbarButton extends StatelessWidget {
+  const ComposerToolbarButton({super.key, required this.icon, required this.tooltip, required this.onTap});
 
   final String icon;
   final String tooltip;

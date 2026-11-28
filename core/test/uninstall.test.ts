@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { cleanInstallation, SANDBOX_REMOVE_ATTEMPTS, quarantine, quarantineParent, type UninstallDeps } from "../src/uninstall/cleanup.ts";
-import { keepMarker, planUninstall, type LegacyPaths } from "../src/uninstall/plan.ts";
+import { keepMarker, planUninstall, preservedReceipt, type LegacyPaths } from "../src/uninstall/plan.ts";
 import { MOVED_MARKER } from "../src/backup/backup.ts";
 import { windowsDependencies } from "../src/uninstall/windows.ts";
+import { stopCore } from "../src/uninstall/stop-core.ts";
 
 const own = "fixture-sandbox-custom";
 const foreign = "fixture-sandbox-custom-other";
@@ -63,6 +66,91 @@ function fixture(t: TestContext, moved = true) {
 	};
 	return { temp, root, data, external, sandbox, disk, legacy, otherDisk, deps, registration, calls };
 }
+
+test("Windows uninstall ignores stale or malformed records without signaling an unrelated live PID", { skip: process.platform !== "win32" }, async t => {
+	const f = fixture(t);
+	const lock = join(f.data, "core.lock");
+	const info = join(f.data, "core.json");
+	put(lock, String(process.pid));
+	put(info, JSON.stringify({ pid: process.pid, port: 1, token: "a".repeat(64) }));
+	await stopCore(f.data);
+	put(lock, "invalid old record");
+	put(info, "{");
+	await stopCore(f.data);
+	assert.equal(readFileSync(join(f.data, "configuration.json"), "utf8"), secret);
+});
+
+test("Windows uninstall verifies the live bundled Core and waits for its authenticated exit", { skip: process.platform !== "win32" }, async t => {
+	const f = fixture(t);
+	const root = join(f.temp, "安装 有空格");
+	const data = join(root, "data");
+	const main = join(root, "current", "core", "src", "main.ts");
+	const node = join(root, "current", "runtime", "node.exe");
+	const token = "b".repeat(64);
+	put(main, [
+		"import { WebSocketServer } from " + JSON.stringify(import.meta.resolve("ws")) + ";",
+		"const [dataDir, token] = process.argv.slice(2);",
+		"const server = new WebSocketServer({ host: '127.0.0.1', port: 0, verifyClient: ({req}) => req.headers.authorization === 'Bearer ' + token });",
+		"server.on('listening', () => console.log(server.address().port));",
+		"server.on('connection', socket => socket.on('message', raw => {",
+		"  const { id, method } = JSON.parse(raw);",
+		"  if (method === 'core.hello') socket.send(JSON.stringify({ id, result: { pid: process.pid, dataDir } }));",
+		"  else {",
+		"    socket.send(JSON.stringify({ id, result: { ok: method === 'uninstall.prepareExit' } }));",
+		"    if (method === 'uninstall.prepareExit') setTimeout(() => process.exit(0), 300);",
+		"  }",
+		"}));",
+	].join("\n"));
+	mkdirSync(dirname(node), { recursive: true });
+	await copyFile(process.execPath, node);
+	const child = spawn(node, [main, data, token], { windowsHide: true, stdio: ["ignore", "pipe", "inherit"] });
+	const exited = once(child, "exit");
+	t.after(async () => {
+		if (child.exitCode === null) child.kill();
+		await exited;
+	});
+	const [line] = await once(child.stdout, "data");
+	const port = Number(String(line).trim());
+	assert.ok(Number.isInteger(port) && port > 0);
+	assert.ok(child.pid);
+	const lock = join(data, "core.lock");
+	const info = join(data, "core.json");
+	await assert.rejects(stopCore(data, "verify"), /core_still_running/);
+	put(lock, String(child.pid));
+	put(info, JSON.stringify({ pid: child.pid, port, token, startedAt: 1 }));
+	await assert.rejects(stopCore(data, "uninstall.prepareExit"), /core_identity_unverified/);
+	put(info, JSON.stringify({ pid: child.pid, port, token }));
+	await assert.rejects(stopCore(data), /core_exit_not_acknowledged/);
+	assert.equal(child.exitCode, null);
+	await stopCore(data, "uninstall.prepareExit");
+	assert.equal((await exited)[0], 0);
+});
+
+test("preflight leaves preserved data discoverable across a repeat cleanup", async t => {
+	const f = fixture(t, false);
+	put(join(f.data, keepMarker), "1");
+	const result = await cleanInstallation(f.root, { ...f.deps, requireCompletePreservation: true });
+	assert.ok(result.ok);
+	const backup = f.root + ".preserved-data";
+	assert.equal(readFileSync(join(backup, "configuration.json"), "utf8"), secret);
+	assert.deepEqual(JSON.parse(readFileSync(join(backup, preservedReceipt), "utf8")), { version: 1 });
+	assert.equal(existsSync(f.data), false);
+	assert.equal((await cleanInstallation(f.root, f.deps)).ok, true);
+	assert.equal(readFileSync(join(backup, "configuration.json"), "utf8"), secret);
+	assert.equal(existsSync(backup + "-2"), false);
+});
+
+test("preflight leaves the source and keep marker when sandbox ownership is uncertain", async t => {
+	const f = fixture(t, false);
+	put(join(f.data, keepMarker), "1");
+	const result = await cleanInstallation(f.root, {
+		...f.deps, requireCompletePreservation: true, registeredDisk: async () => f.otherDisk,
+	});
+	assert.equal(result.ok, false);
+	assert.equal(readFileSync(join(f.data, "configuration.json"), "utf8"), secret);
+	assert.equal(readFileSync(join(f.data, keepMarker), "utf8"), "1");
+	assert.equal(existsSync(f.root + ".preserved-data"), false);
+});
 
 test("uninstall preview is read-only and matches cleanup, including relocated data", async t => {
 	const f = fixture(t);
@@ -239,9 +327,14 @@ test("packaging selects the registered hook and includes its runtime without cha
 	const pkg = read("scripts/package-windows.ps1");
 	const native = read("app/windows/runner/update_bridge.cpp");
 	assert.match(pkg, /foreach \(\$item in "src", "assets", "package.json", "package-lock.json"\)/);
-	assert.match(pkg, /'runtime\/node.exe', 'app\/velopack_libc.dll', 'core\/src\/uninstall\/hook.ts'/);
+	const requiredHookFiles = pkg.match(/foreach \(\$hookFile in @\(([^)]+)\)\)/)?.[1]?.match(/'[^']+'/g);
+	for (const path of ["runtime/node.exe", "app/velopack_libc.dll", "app/dreamflutter_uninstall.exe",
+		"core/src/uninstall/hook.ts", "core/src/uninstall/preflight.ts"]) {
+		assert.ok(requiredHookFiles?.includes("'" + path + "'"), path);
+	}
 	assert.match(pkg, /--mainExe 'app\/dreamflutter.exe'/);
-	assert.match(native, /\.SetAutoApplyOnStartup\(false\)\s*\.OnBeforeUninstall\(BeforeDreamFlutterUninstall\)\.Run\(\)/);
+	assert.match(native, /\.SetAutoApplyOnStartup\(false\)/);
+	assert.match(native, /\.OnBeforeUninstall\(BeforeDreamFlutterUninstall\)\s*\.Run\(\)/);
 	// 2026-11-19: 25 s timed out a real uninstall; Velopack itself allows the hook 60 s.
 	assert.match(native, /WaitForSingleObject\(process.hProcess, 50000\)/);
 	assert.match(read("core/src/uninstall/hook.ts"), /windowsDependencies/);

@@ -1,6 +1,9 @@
 #include "flutter_window.h"
 #include "data_location.h"
 #include "single_instance.h"
+#ifdef DREAMFLUTTER_VELOPACK
+#include "uninstall_entry.h"
+#endif
 
 #include <optional>
 
@@ -74,6 +77,12 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+#ifdef DREAMFLUTTER_VELOPACK
+  if (message == DreamFlutterUninstall::CloseWindowMessage() && DreamFlutterUninstall::IsRunning()) {
+    // Core has already been stopped. Bypass close-to-tray for a first-run window.
+    return Win32Window::MessageHandler(hwnd, WM_CLOSE, 0, 0);
+  }
+#endif
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

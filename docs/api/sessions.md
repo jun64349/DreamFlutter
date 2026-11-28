@@ -150,9 +150,10 @@
 <!-- api:method -->
 
 - **用途** 将受支持的办公文档转换为文本并返回元数据。
-- **调用方** 窗口，工作台和蝶君共用。
-- **参数** `path: string`（文件或目录路径）
-- **返回** `{ text: string; kindLabel: string; path: string; name: string; kind: DocumentKind; chars: number; parts: number | null; size: number; large: boolean; }`。
+- **调用方** 工作台、蝶君和超级 Agent 团队的附件导入。
+- **参数** `path: string` 为文件路径。`full?: boolean` 默认为 false。
+- **返回** `text, kindLabel, path, name, kind, chars, parts, size, large`。默认返回预览，长文取开头 2,000 个 UTF-16 代码单元。`chars` 始终是完整转换文本的 UTF-16 长度，`size` 是原文件的字节数。
+- **全文模式** 传 `full:true` 会另外返回布尔字段 `truncated`。转换后的 UTF-8 文本最多返回 512 KiB，超限时在完整字符处截断。需要登记完整资料的调用方仅在 `truncated === false` 时保存；为 true 时请用户拆分。普通预览不用于登记团队原文。
 - **错误** `bad_request`（必需字段缺失或不合法）。
 - **事件** 没有专属于本方法的推送。
 - **开放范围** 将来可开放给模块。

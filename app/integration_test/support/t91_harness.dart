@@ -6,6 +6,7 @@ import 'package:dreamflutter/main.dart';
 import 'package:dreamflutter/state/agent_controller.dart';
 import 'package:dreamflutter/state/preferences.dart';
 import 'package:dreamflutter/ui/keys.dart';
+import 'package:dreamflutter/ui/desktop_module_views.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -80,7 +81,8 @@ class T91Harness {
       'migratedToCore': true,
       'themeMode': 'light',
     });
-    final agent=AgentController(preferences:await Preferences.load(),backend:backend,sessionStore:SessionStore(sessionsDir:info['sessions'] as String));
+    final agent=AgentController(preferences:await Preferences.load(),backend:backend,sessionStore:SessionStore(sessionsDir:info['sessions'] as String),
+      registeredModuleViews: desktopModuleViews.keys.toSet());
     return T91Harness(process,backend,info,agent,errors);
   }
   Future<Object?> rpc(String method,[Json params=const {}])=>backend.call(method,params);

@@ -24,6 +24,10 @@
 
 窗口用插件 ID 管理安装，用模块 ID 识别产品。查 `plugins.list` 的 `active` 和本地已登记的视图来挂载界面，收到 `plugins.changed` 或重新连接后刷新。单独处理 `restartRequired`。不认识的视图跳过，保留模块管理入口。原生 Flutter 页面与应用一起构建，React 组件须适配窗口。个别插件若依赖官方客户端的后台桥接，也要补齐相应服务并验证。[Flutter 注册表](../../app/lib/ui/desktop_module_views.dart) · [设置导航](../../app/lib/ui/settings_workspace.dart) · [交互规格](v1-redesign-spec.md)
 
+### 复用宿主控件并核对实际窗口
+
+对话型模块从工作台取输入框外框、附件键、发送键、用户气泡和 Markdown 正文。详情使用工作台右栏的分组，设置使用设置窗口的行与选择器。业务自定义集中在模块自己的内容、侧栏与设置。页面切走后停止绘制，保留草稿和可恢复的后台事件位置。验收时从发行版实际登记的模块入口出发，同一任务至少核对空态、进行中、完成后回查，检查窄窗、大字号及暗色主题。超级 Agent 团队提供了[接入实例](super-agent-team-frontend.md)。
+
 ## 4. 从交付物验收
 
 | 场景 | 验收动作 |

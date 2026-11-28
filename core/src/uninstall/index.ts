@@ -1,28 +1,60 @@
 import { existsSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { RpcError, type Client, type Core } from "../core.ts";
 import { APP_ROOT, legacyAgentDir, legacyDataDir } from "../paths.ts";
 import { installation } from "../update/installation.ts";
 import { keepMarker, planUninstall, systemProtectedPaths } from "./plan.ts";
 import { freshInstallation, preservedData, stagePreservedData } from "./recovery.ts";
 
-export type UninstallLauncher = (updateExe: string, windowPid: number, corePid: number) => void | Promise<void>;
+export type UninstallLauncher = (root: string, windowPid: number, corePid: number, prepare: () => void) => void | Promise<void>;
 
-/** Velopack's Windows CLI documents `Update.exe uninstall` (no --waitPid for uninstall):
- * https://docs.velopack.io/reference/cli/content/update-windows
- * A detached Node helper waits for both processes before invoking that command. */
-export const launchUninstall: UninstallLauncher = (updateExe, windowPid, corePid) => {
-	const helper = `const {spawn}=require('node:child_process');const {tmpdir}=require('node:os');const [exe,...ids]=process.argv.slice(1);
-const alive=id=>{try{process.kill(Number(id),0);return true}catch(error){return error.code==='EPERM'}};
-const wait=()=>{if(ids.some(alive))return setTimeout(wait,250);
-const child=spawn(exe,['uninstall'],{cwd:tmpdir(),detached:true,windowsHide:true,stdio:'ignore'});child.unref()};wait()`;
-	const child = spawn(process.execPath, ["-e", helper, updateExe, String(windowPid), String(corePid)],
-		{ cwd: tmpdir(), detached: true, windowsHide: true, stdio: "ignore" });
-	return new Promise<void>((resolve, reject) => {
-		child.once("spawn", () => { child.unref(); resolve(); });
-		child.once("error", reject);
+// Acquire the same install lock as Windows Settings before changing the keep-data choice.
+// The external helper holds handles to these exact processes and survives removal of the package.
+export const launchUninstall: UninstallLauncher = async (root, windowPid, corePid, prepare) => {
+	const options = { cwd: tmpdir(), windowsHide: true };
+	const locate = join(root, "current", "app", "dreamflutter_uninstall.exe");
+	const { stdout } = await promisify(execFile)(locate, ["--locate"], { ...options, timeout: 10_000, maxBuffer: 8192 });
+	const helper = stdout.trim();
+	if (!isAbsolute(helper)) throw new Error("Uninstall helper is unavailable");
+	const child = spawn(helper, ["--app", root, String(windowPid), String(corePid)], {
+		...options, detached: true, stdio: ["pipe", "pipe", "ignore"],
+	});
+	await new Promise<void>((done, reject) => {
+		let ready = "";
+		let settled = false;
+		const timer = setTimeout(() => fail(new Error("Uninstall helper did not become ready")), 12_000);
+		function fail(error: Error) {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			child.stdin.destroy();
+			child.stdout.destroy();
+			reject(error);
+		}
+		child.once("error", fail);
+		child.stdin.on("error", fail);
+		child.stdout.on("error", fail);
+		child.once("exit", code => fail(code === 170
+			? new RpcError("busy", "这个安装正在卸载中")
+			: new Error("Uninstall helper closed early")));
+		child.stdout.setEncoding("utf8").on("data", (part: string) => {
+			ready += part;
+			if (!ready.includes("\n") && ready.length < 32) return;
+			child.stdout.removeAllListeners("data");
+			if (ready.trim() !== "ready") return fail(new Error("Unexpected uninstall helper response"));
+			try { prepare(); } catch (error) { return fail(error as Error); }
+			child.stdin.end("1", () => {
+				if (settled) return;
+				settled = true;
+				clearTimeout(timer);
+				child.stdout.destroy();
+				child.unref();
+				done();
+			});
+		});
 	});
 };
 
@@ -37,35 +69,52 @@ export function registerUninstall(core: Core, appRoot = APP_ROOT, options: { lau
 	};
 	let restoring = false;
 	let uninstalling = false;
+	const busy = () => uninstalling || restoring || core.maintenance || core.busySlots().length ||
+		core.db.get("SELECT 1 FROM jobs WHERE status='running' LIMIT 1") ||
+		core.db.get("SELECT 1 FROM selfwork_runs WHERE state IN ('planning','testing','running') LIMIT 1") ||
+		core.db.get("SELECT 1 FROM goals WHERE status='running' LIMIT 1") ||
+		core.db.get("SELECT 1 FROM schedule_runs WHERE status='running' LIMIT 1");
+	const stop = () => {
+		core.maintenance = "正在准备卸载";
+		setTimeout(() => core.broadcast({ event: "updates.closeWindow" }), 100);
+		setTimeout(() => void core.shutdown(), 300);
+	};
+	core.register("uninstall.prepareExit", (_params, client) => {
+		requireWindow(client);
+		if (!root() || (options.platform ?? process.platform) !== "win32") throw new RpcError("unavailable", "当前后台不属于 Windows 安装版");
+		if (busy()) throw new RpcError("busy", "后台还有工作正在运行，请稍后卸载");
+		stop();
+		return { ok: true };
+	});
 	core.register("uninstall.start", async (params, client) => {
 		requireWindow(client);
 		const installed = root();
 		if ((options.platform ?? process.platform) !== "win32" || !installed) throw new RpcError("unavailable", "当前不是支持卸载的 Windows 安装版");
 		if (typeof params.keepData !== "boolean" || typeof params.windowPid !== "number" ||
 			!Number.isSafeInteger(params.windowPid) || params.windowPid <= 0) throw new RpcError("bad_request", "请提供保留数据选项和窗口进程号");
-		if (uninstalling || restoring || core.maintenance || core.busySlots().length ||
-			core.db.get("SELECT 1 FROM jobs WHERE status='running' LIMIT 1") ||
-			core.db.get("SELECT 1 FROM selfwork_runs WHERE state IN ('planning','testing','running') LIMIT 1") ||
-			core.db.get("SELECT 1 FROM goals WHERE status='running' LIMIT 1") ||
-			core.db.get("SELECT 1 FROM schedule_runs WHERE status='running' LIMIT 1"))
+		if (busy())
 			throw new RpcError("busy", "后台还有工作正在运行，请稍后卸载");
 		const marker = join(installed, "data", keepMarker);
-		const markerInfo = lstatSync(marker, { throwIfNoEntry: false });
-		if (markerInfo && !markerInfo.isFile()) throw new RpcError("bad_config", "保留数据标记不是普通文件");
-		const previous = markerInfo ? readFileSync(marker) : undefined;
+		let previous: Buffer | undefined;
+		let changed = false;
 		uninstalling = true;
 		try {
-			if (params.keepData) writeFileSync(marker, "1\n", "utf8");
-			else if (previous) unlinkSync(marker);
-			await (options.launcher ?? launchUninstall)(join(installed, "Update.exe"), params.windowPid, process.pid);
+			await (options.launcher ?? launchUninstall)(installed, params.windowPid, process.pid, () => {
+				const entry = lstatSync(marker, { throwIfNoEntry: false });
+				if (entry && !entry.isFile()) throw new RpcError("bad_config", "保留数据标记不是普通文件");
+				previous = entry ? readFileSync(marker) : undefined;
+				if (params.keepData) writeFileSync(marker, "1\n", "utf8");
+				else if (previous !== undefined) unlinkSync(marker);
+				changed = true;
+			});
 		} catch (error) {
 			uninstalling = false;
-			if (previous) writeFileSync(marker, previous);
-			else if (existsSync(marker)) unlinkSync(marker);
+			if (changed && previous !== undefined) writeFileSync(marker, previous);
+			else if (changed && existsSync(marker)) unlinkSync(marker);
+			if (error instanceof RpcError) throw error;
 			throw new RpcError("unavailable", "无法准备卸载启动器");
 		}
-		core.maintenance = "正在准备卸载";
-		setTimeout(() => void core.shutdown(), 300);
+		stop();
 		return { started: true };
 	});
 	core.register("uninstall.preview", (_params, client) => {

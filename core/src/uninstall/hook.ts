@@ -2,13 +2,14 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-// Only Node's own modules load before the log exists (2026-11-19: a real uninstall timed
-// out without leaving any log); the cleanup code is imported after the first line is written.
-async function main(): Promise<number> {
-	// The native hook supplies current/, never a caller-selected data directory.
+type Phase = "hook" | "stop" | "preflight";
+
+// Load the cleanup only after writing the first log entry, including in the native hook.
+export async function runWindowsUninstall(phase: Phase, requestedRoot?: string): Promise<number> {
 	const current = resolve(import.meta.dirname, "../../..");
 	const root = dirname(current);
-	if (process.platform !== "win32" || current.toLowerCase() !== join(root, "current").toLowerCase() ||
+	if (process.platform !== "win32" || (phase !== "hook" && (!requestedRoot || resolve(requestedRoot).toLowerCase() !== root.toLowerCase())) ||
+		current.toLowerCase() !== join(root, "current").toLowerCase() ||
 		!existsSync(join(root, "Update.exe")) || !existsSync(join(current, "sq.version")) ||
 		existsSync(join(root, ".portable"))) return 2;
 	const manifest = readFileSync(join(current, "sq.version"), "utf8");
@@ -22,24 +23,39 @@ async function main(): Promise<number> {
 	const log = (step: string, status: string, reason?: string) =>
 		appendFileSync(logPath, JSON.stringify({ at: new Date().toISOString(), step, status, reason }) + "\n", { mode: 0o600 });
 	try {
-		log("hook", "start");
-		const { safePath } = await import("./plan.ts");
+		log(phase, "start");
+		const { safePath } = await import("./path-safety.ts");
 		const { isInside } = await import("../backup/path-map.ts");
 		safePath(current); safePath(join(current, "sq.version")); safePath(temp);
-		if (isInside(root, temp)) { log("hook", "remaining", "temp_inside_install"); return 2; }
+		if (isInside(root, temp)) { log(phase, "remaining", "temp_inside_install"); return 2; }
+		const { stopCore, UninstallCoreError } = await import("./stop-core.ts");
+		if (phase === "stop") {
+			try { await stopCore(join(root, "data"), "uninstall.prepareExit"); }
+			catch (error) {
+				log("core.stop", "remaining", error instanceof UninstallCoreError ? error.reason : "core_still_running_or_unverified");
+				return 1;
+			}
+			log("core.stop", "ok");
+			return 0;
+		}
 		const { legacyAgentDir, legacyDataDir } = await import("../paths.ts");
 		const { cleanInstallation } = await import("./cleanup.ts");
 		const { windowsDependencies } = await import("./windows.ts");
-		log("hook", "loaded");
-		const { deps, finish } = windowsDependencies(root, { dataDir: legacyDataDir(), agentDir: legacyAgentDir() }, logPath);
+		log(phase, "loaded");
+		const preflight = phase === "preflight";
+		const { deps, finish } = windowsDependencies(root, { dataDir: legacyDataDir(), agentDir: legacyAgentDir() }, logPath, preflight);
+		if (preflight) {
+			deps.stopCore = dir => stopCore(dir, "verify");
+			deps.requireCompletePreservation = true;
+		}
 		const result = await cleanInstallation(root, deps, logPath);
 		await finish();
-		log("hook", result.ok ? "ok" : "remaining");
+		log(phase, result.ok ? "ok" : "remaining");
 		return result.ok ? 0 : 1;
 	} catch {
-		log("hook", "remaining", "cleanup_interrupted");
+		log(phase, "remaining", "cleanup_interrupted");
 		return 1;
 	}
 }
 
-process.exitCode = await main().catch(() => 1);
+if (import.meta.main) process.exitCode = await runWindowsUninstall("hook").catch(() => 1);

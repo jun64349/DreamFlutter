@@ -1,5 +1,33 @@
 # DreamFlutter 开发交接
 
+### Windows Preview 5 · 本地构建 37
+
+总协调查模型和派工可沿用团队设置，失败工单可带着原资料重试。聊天栏的短消息靠右，等待回复时按实际进展更新提示。Windows 免安装程序在 `dist/v2.0.0-preview.5-build37/DreamFlutter/app/dreamflutter.exe`。[本次修正](releases/v2.0.0-preview.5.md) · [总协调、工单和消息接口](api/super-agent-team.md)
+
+### Windows Preview 5 · 本地构建 36
+
+团队固定对话只显示用户与总协调。工位里可查执行者原话，点图片资料可直接预览及放大。派工沿用团队设置，用户明确指定上下文预算时才应用相应覆盖。总协调单独接收平台允许共享的偏好、个人信息与本团队范围的记忆。Windows 免安装程序在 `dist/v2.0.0-preview.5-build36/DreamFlutter/app/dreamflutter.exe`。[本次修正和验证](releases/v2.0.0-preview.5.md) · [给前端的接入约定](design/super-agent-team-frontend.md)
+
+### Windows Preview 5 · 本地修正版（构建 35）
+
+团队模块仍从「模块管理」安装。截图粘贴、长文档导入、历史工位、子工单溯源及底部聊天栏的修复见[本版说明](releases/v2.0.0-preview.5.md)。免安装程序独立放在 `dist/v2.0.0-preview.5-build35/DreamFlutter/app/dreamflutter.exe`。前端接手时同时看[窗口接入约定](design/super-agent-team-frontend.md)和[资料导入接口](api/sessions.md#filesconvert)。
+
+### Windows 2.0.0 Preview 4 · 超级 Agent 团队
+
+**下一窗口从[Preview 4 开发交接](releases/v2.0.0-preview.4-handoff.md)开始。** 里面有本地工作树与提交状态、界面和模块规范、代码入口、最终安装包的实测回执，以及用户亲测后接着优化的位置。
+
+团队已接入梦蝶的 Flutter 窗口。从模块管理安装后，可以在「总协调对话」交代任务、查看执行者的公开回复，在「团队现场」选择任务、暂停或追问，并从成果回查资料。聊天复用工作台的用户气泡、Markdown 阅读区、主题输入框和发送控件。宽窗图与详情并排，窄窗按任务进入详情。模块的四组模型设置在宿主的设置页。本机交付目录为 `dist/v2.0.0-preview.4`。[试用说明](releases/v2.0.0-preview.4.md) · [窗口接入](design/super-agent-team-frontend.md) · [测试与证据](testing/super-agent-team-backend.md)
+
+### 此前的内部构建
+
+Windows 内部安装包 `2.0.0-internal.clean.2+33` 已验证卸载。用同一成品在独立目录实装三次，分别验证 Windows 登记的交互卸载命令、应用内保留数据接口和刚安装后的静默卸载。交互入口从确认到自动退出用时 10.84 秒，取消保留运行中的窗口和后台，重复点击只执行一次。保留数据路径核对了文件哈希与恢复回执。安装器在 `dist/team-uninstall-verified/Velopack/DreamFlutter-Installer.exe`，三份验收结果在同级 `verification/`。这是本地内部构建。[卸载接口与边界](api/uninstall.md)
+
+Windows 团队模块新增独立的模型设置。总协调、执行者、研究和编程任务可选模型、思考档和上下文预算。对话工具支持修改默认值及单次派工覆盖，工单记录开工配置。该内部构建验证了 Flutter 模块设置的 Windows 真窗保存与重开，团队聊天和关系图当时使用离线网页演示。[接口](api/super-agent-team.md#modulessettings) · [验证](testing/super-agent-team-backend.md#团队模型设置)
+
+**Windows 首个完整套件的后端已接入。** 当前源码在纯净基线上提供可单独安装的 Super Agent Team，随包目录登记一个团队模块。固定总协调会话、执行者和子任务、原始资料、成果来源、巡检及恢复通过已认证的本机接口提供。接手 Flutter 从[前端接入说明](design/super-agent-team-frontend.md)、[后端接口](api/super-agent-team.md)及两套回放样例开始。该内部构建用于后端联调。
+
+### 上一份已交付的纯净基线
+
 **Windows 内部纯净版 `2.0.0-internal.clean.1+33`** 从 Preview 3 单独开分支。本地构建在 `dist/clean-platform-local/`。产品入口为工作台、蝶君，可安装目录为空。设置导航已按「一般、模块、更多」分组。下一里程碑是选定并实测首个完整套件，通过后再制作 Preview 4。[模块管理接口](api/module-management-ui.md) · [窗口接入指南](design/plugin-frontend-adaptation.md)
 
 本机交付位置为 `dist/clean-platform-local/Velopack/`，实测回执在同级的 `verification/`。最终安装、首次设置、模块管理、重开会话及记忆、卸载均已实测。工作台和蝶君的实窗对话用本机测试模型，蝶君使用 Windows AppContainer。验证旧档案时，先在 Preview 3 安装全部六个演示，再用新后台续接工作台，并用 Preview 3 重新打开保存的科研报告。用户正在运行的原安装与资料目录独立保留。

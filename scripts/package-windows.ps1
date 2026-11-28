@@ -200,11 +200,15 @@ if ($cleanPlatform) {
     Copy-Item -LiteralPath (Join-Path $root 'docs/releases') -Destination (Join-Path $target 'docs/releases') -Recurse -Force
 }
 $developerDocs = @('docs/design/plugin-frontend-adaptation.md', 'docs/architecture/module-capabilities.md', 'docs/dev-guide.md')
+$teamGuide = 'docs/design/super-agent-team-frontend.md'
+if (Test-Path -LiteralPath (Join-Path $root $teamGuide)) { $developerDocs += $teamGuide }
 if ($cleanPlatform) {
     $apiDocs = Join-Path $target 'docs/api'
     New-Item -ItemType Directory -Force -Path $apiDocs | Out-Null
     Copy-Item -Path (Join-Path $root 'docs/api/*.md') -Destination $apiDocs
     $developerDocs += 'docs/api/examples/clean-platform.json'
+    $developerDocs += @(Get-ChildItem -LiteralPath (Join-Path $root 'docs/api/examples') -Filter 'super-agent-team*.json' -File |
+        ForEach-Object { 'docs/api/examples/' + $_.Name })
 } else {
     Copy-Item -LiteralPath (Join-Path $root 'docs/api') -Destination (Join-Path $target 'docs/api') -Recurse -Force
     $developerDocs += 'docs/testing/v1.3-plugin-compatibility.md'
@@ -248,7 +252,7 @@ DreamFlutter $version（Windows x64 可更新免安装版，测试版未签名�
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
     $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
     $releases = Join-Path $outputRoot 'Velopack'
-    foreach ($hookFile in @('runtime/node.exe', 'app/velopack_libc.dll', 'core/src/uninstall/hook.ts')) {
+    foreach ($hookFile in @('runtime/node.exe', 'app/velopack_libc.dll', 'app/dreamflutter_uninstall.exe', 'core/src/uninstall/hook.ts', 'core/src/uninstall/preflight.ts')) {
         if (-not (Test-Path -LiteralPath (Join-Path $target $hookFile) -PathType Leaf)) {
             throw "Velopack uninstall hook payload missing: $hookFile"
         }

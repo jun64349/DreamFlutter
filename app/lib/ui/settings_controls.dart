@@ -271,12 +271,13 @@ class _SettingsSegState<T> extends State<SettingsSeg<T>>{
 /// The one dropdown of the settings pages (0.8.1 S.3): the current value in the accent colour with a
 /// chevron; the list opens just below it at its own width (it never covers the row), the chosen item ticked.
 class SettingMenu<T> extends StatelessWidget {
-  const SettingMenu({super.key, required this.value, required this.choices, required this.onSelected, this.enabled = true, this.label, this.headers = const {}, this.more, this.short = false});
+  const SettingMenu({super.key, required this.value, required this.choices, required this.onSelected, this.enabled = true, this.label, this.headers = const {}, this.more, this.short = false, this.itemMeta = const {}});
   final T value;
   final Map<T, String> choices;
   final void Function(T) onSelected;
   final bool enabled;
   final bool short;
+  final Map<T, String> itemMeta;
 
   /// Shown instead of the chosen choice's name (for a value outside [choices]).
   final String? label;
@@ -309,6 +310,9 @@ class SettingMenu<T> extends StatelessWidget {
           MenuItemButton(
             style: MenuItemButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.only(left: 10, right: 16), textStyle: context.text.bodyMedium),
             leadingIcon: SizedBox(width: 18, child: e.key == value ? Icon(Icons.check, size: 16, color: scheme.primary) : null),
+            trailingIcon: itemMeta[e.key] == null
+                ? null
+                : Text(itemMeta[e.key]!, style: context.text.labelSmall?.copyWith(color: Theme.of(context).extension<AppColors>()?.muted ?? scheme.outline)),
             onPressed: () => onSelected(e.key),
             child: Text(e.value),
           ),

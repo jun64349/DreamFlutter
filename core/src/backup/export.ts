@@ -13,6 +13,8 @@ import { seal } from "./crypto.ts";
 import { isInside } from "./path-map.ts";
 import { storageLocations, type StorageLocations } from "../storage/locations.ts";
 import { copyDshHistories, projectedDshIds } from "../dsh/backup.ts";
+import { snapshotTeamFiles } from "../dsh/plugins/packages/super-agent-team/backup.ts";
+import { teamId } from "../dsh/plugins/packages/super-agent-team/manifest.ts";
 import { LOCAL_NATIVE_FLAGS, nativePlacementsFile } from "../sandbox/appcontainer-placements.ts";
 
 /**
@@ -170,7 +172,12 @@ export async function createBackup(source: ExportSource, options: ExportOptions)
 		step("复制数据文件");
 		for (const name of readdirSync(source.paths.dataDir)) {
 			if (excludedFromData(name) || ["cards", "butterfly"].includes(name)) continue;
-			await cp(join(source.paths.dataDir, name), join(data, "appdata", name), { recursive: true, force: true, errorOnExist: false });
+			const from = join(source.paths.dataDir, name), to = join(data, "appdata", name);
+			if (name.toLowerCase() === "modules") {
+				const team = join(from, teamId);
+				await cp(from, to, { recursive: true, filter: path => path.toLowerCase() !== team.toLowerCase() });
+				await snapshotTeamFiles(team, join(to, teamId), options.signal);
+			} else await cp(from, to, { recursive: true, force: true, errorOnExist: false });
 		}
 		const locations = storageLocations(source.paths.dataDir, source.agentDir, source.sessionsDir);
 		for (const [name, from] of [["cards", locations.cards], ["butterfly", source.paths.butterflyDir]]) {

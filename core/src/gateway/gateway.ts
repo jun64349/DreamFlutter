@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { dshRouteSessionId } from "../dsh/routing-context.ts";
+import { dshRouteSessionId, noteDshRouteMemberWindow } from "../dsh/routing-context.ts";
 import { secretFileOf } from "../modules/secrets.ts";
 import { piApi, piPresets } from "./pi-presets.ts";
 import { REQUEST_LEDGER_ID } from "../ledger/types.ts";
@@ -860,6 +860,8 @@ export class Gateway implements CoreModule {
 		// Register the request's window through the public API so that resolution
 		// and Pi's subsequent compression use the same budget as the selected group.
 		const window = this.executionWindow(GROUP_PROVIDER, group.id);
+		const member = this.resolveModel(model);
+		noteDshRouteMemberWindow(member.contextWindow);
 		if (model.contextWindow !== window) register?.(channel.provider, {
 			models: channel.models.map((m) => ({
 				...(ctx ? ctx.modelRegistry.find(channel.provider, m.id) : find(channel.provider, m.id)),
@@ -867,7 +869,7 @@ export class Gateway implements CoreModule {
 				contextWindow: m.id === model.id ? window : this.executionWindow(channel.provider, m.id),
 			})),
 		});
-		const effective = { ...this.resolveModel(model), contextWindow: this.executionWindow(GROUP_PROVIDER, group.id) };
+		const effective = { ...member, contextWindow: window };
 		return { model: effective, thinkingLevel: clampThinkingLevel(effective, request.thinkingLevel as never), state: decision.state };
 	}
 

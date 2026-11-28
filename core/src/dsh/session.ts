@@ -16,7 +16,7 @@ import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { recordedAssistantStream, replayEnvelope, toDshAssistantBlocks } from "./transport.ts";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { LedgerContext } from "../ledger/types.ts";
-import type {} from "./models.ts";
+import type { PrepareDshModelCall } from "./models.ts";
 import { DshMemoryAttachments, DshSlotContent } from "./session-content.ts";
 import { DreamFlutterCompaction, type DshCompactionHooks, type DshSummaryRequest } from "./compaction.ts";
 
@@ -39,6 +39,7 @@ export interface DshSessionOptions {
 	maxTokens?: number;
 	ledgerContext?(): LedgerContext;
 	modelRuntime?(): ModelRuntime;
+	prepareModelCall?: PrepareDshModelCall;
 	setup?(ctx: Context, agent: Agent): void | Promise<void>;
 	compaction?: DshCompactionHooks;
 	onEvent(event: SessionEvent): void;
@@ -105,7 +106,8 @@ export class DshSessions {
 		const setup = async (agentCtx: Context, agent: Agent) => {
 			const models = ctx.get("dreamflutterModels");
 			if (models && options.ledgerContext) {
-				const unbind = models.bindSession(id, options.ledgerContext, options.modelRuntime, options.content?.attachmentStore);
+				const unbind = models.bindSession(id, options.ledgerContext, options.modelRuntime, options.content?.attachmentStore,
+					options.prepareModelCall);
 				agentCtx.effect(() => unbind);
 			}
 			await options.setup?.(agentCtx, agent);

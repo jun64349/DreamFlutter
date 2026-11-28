@@ -53,7 +53,8 @@ test("a developer's build can omit both products and retain the DSH and memory s
 	context.after(() => t.cleanup());
 	const list = await t.core.call("plugins.list", {}) as Plugins;
 	assert.equal(list.builtinLifecycleVersion, 1);
-	assert.deepEqual(list.plugins.map(row => row.id), ["memory"]);
+	assert.deepEqual(list.plugins.map(row => row.id), ["memory", "super-agent-team"]);
+	assert.equal(list.plugins[1]?.installed, false);
 	assert.ok(t.core.dshBackend);
 	assert.ok(t.core.cordis.get("dfMemory"));
 	for (const moduleId of ["workbench", "butterfly"]) {

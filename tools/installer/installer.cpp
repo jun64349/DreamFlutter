@@ -210,7 +210,22 @@ void install() {
     CloseHandle(process.hProcess);
   }
   DeleteFileW(setup.c_str());
-  if (code != 0) MessageBoxW(nullptr, (L"安装没有完成（代码 " + std::to_wstring(code) + L"）。可以再运行一次安装程序。").c_str(), kWindowTitle, MB_ICONERROR);
+  if (code != 0) {
+    MessageBoxW(nullptr, (L"安装没有完成（代码 " + std::to_wstring(code) + L"）。可以再运行一次安装程序。").c_str(), kWindowTitle, MB_ICONERROR);
+  } else {
+    // Velopack registers its own command only after its install hook has returned.
+    const auto helper = std::filesystem::path(target) / L"current" / L"app" / L"dreamflutter_uninstall.exe";
+    if (PathFileExistsW(helper.c_str())) {
+      auto registration = L"\"" + helper.wstring() + L"\" --register";
+      PROCESS_INFORMATION child{};
+      if (CreateProcessW(helper.c_str(), registration.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                         temp, &startup, &child)) {
+        WaitForSingleObject(child.hProcess, INFINITE);
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+      }
+    }
+  }
   DestroyWindow(gWindow);
 }
 

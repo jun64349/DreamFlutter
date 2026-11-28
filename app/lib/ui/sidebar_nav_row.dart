@@ -17,6 +17,7 @@ class SidebarNavRow extends StatelessWidget {
     this.selected = false,
     this.badge,
     this.count,
+    this.countBelowLabel = false,
     this.dot = false,
     this.closeDrawer = true,
   });
@@ -27,12 +28,38 @@ class SidebarNavRow extends StatelessWidget {
   final bool selected;
   final String? badge;
   final String? count;
+  final bool countBelowLabel;
   final bool dot;
   final bool closeDrawer;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final title = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.text.bodyMedium?.copyWith(
+        fontSize: 13.5,
+        fontWeight: selected ? FontWeight.w500 : null,
+        color: onTap == null
+            ? colors.muted
+            : selected
+            ? colors.ink
+            : colors.ink2,
+      ),
+    );
+    final countText = count == null
+        ? null
+        : Text(
+            count!,
+            maxLines: countBelowLabel ? 1 : null,
+            overflow: countBelowLabel ? TextOverflow.ellipsis : null,
+            style: context.text.bodySmall?.copyWith(
+              fontSize: 11.5,
+              color: colors.muted,
+            ),
+          );
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -74,30 +101,16 @@ class SidebarNavRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 11),
                       Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.bodyMedium?.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: selected ? FontWeight.w500 : null,
-                            color: onTap == null
-                                ? colors.muted
-                                : selected
-                                ? colors.ink
-                                : colors.ink2,
-                          ),
-                        ),
+                        child: countBelowLabel && countText != null
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [title, countText],
+                              )
+                            : title,
                       ),
                       if (badge != null) ShellCount(count: badge!),
-                      if (count != null)
-                        Text(
-                          count!,
-                          style: context.text.bodySmall?.copyWith(
-                            fontSize: 11.5,
-                            color: colors.muted,
-                          ),
-                        ),
+                      if (!countBelowLabel && countText != null) countText,
                       if (dot)
                         Container(
                           width: 7,

@@ -7,6 +7,7 @@ import { expectRpcError, startContractHarness } from "./harness.ts";
 
 const example = new URL("../../../docs/api/examples/clean-platform.json", import.meta.url);
 const productIds = ["workbench", "butterfly"];
+const teamId = "super-agent-team";
 const removed = ["usage-dashboard", "window-shortcuts", "pomodoro", "learning-assistant", "research-dossier", "experiment-compare"];
 
 interface PluginRow {
@@ -19,15 +20,18 @@ interface PluginRow {
 interface Discovery { plugins: PluginRow[] }
 interface Products { modules: { id: string }[] }
 
-test("the clean-platform examples match the authenticated module management contract", async t => {
+test("the clean-platform examples match the built-in rows of the authenticated contract", async t => {
 	const api = await startContractHarness(t);
+	const discovery = await api.call<Discovery>("plugins.list");
+	const contracts = await api.call<Products>("modules.contracts");
+	assert.deepEqual(discovery.plugins.filter(row => row.kind === "system").map(row => row.id), ["memory", ...productIds]);
+	assert.deepEqual(discovery.plugins.filter(row => row.kind === "catalog").map(row => row.id), [teamId]);
+	assert.deepEqual(contracts.modules.map(({ id }) => id), [...productIds, teamId]);
+	// This fixture is shipped with the earlier internal clean build, before the optional team.
 	const exchanged = [
-		{ method: "plugins.list", params: {}, result: await api.call<Discovery>("plugins.list") },
-		{ method: "modules.contracts", params: {}, result: await api.call<Products>("modules.contracts") },
+		{ method: "plugins.list", params: {}, result: { ...discovery, plugins: discovery.plugins.filter(row => row.id !== teamId) } },
+		{ method: "modules.contracts", params: {}, result: { ...contracts, modules: contracts.modules.filter(row => row.id !== teamId) } },
 	];
-	assert.deepEqual((exchanged[0]!.result as Discovery).plugins.map(({ id, kind }) => [id, kind]),
-		["memory", ...productIds].map(id => [id, "system"]));
-	assert.deepEqual((exchanged[1]!.result as Products).modules.map(({ id }) => id), productIds);
 	const output = process.env.DREAMFLUTTER_CLEAN_MANAGEMENT_SAMPLE;
 	if (output) await writeFile(output, JSON.stringify({ version: 1, exchanges: exchanged }, null, 2) + "\n");
 	else assert.deepEqual(JSON.parse(await readFile(example, "utf8")), { version: 1, exchanges: exchanged });
@@ -57,7 +61,7 @@ test("the clean backend keeps old module records and ignores old installs and di
 	const api = await startContractHarness(t, { updates: { appRoot, testSource: "http://127.0.0.1:1" } }, dir);
 	const list = () => api.call<Discovery>("plugins.list");
 	const rows = (await list()).plugins;
-	assert.deepEqual(rows.map(row => row.id), ["memory", ...productIds]);
+	assert.deepEqual(rows.map(row => row.id), ["memory", ...productIds, teamId]);
 	assert.equal(rows[1]!.active, false);
 	assert.equal(rows[2]!.active, true);
 	assert.equal(await readFile(path, "utf8"), original);

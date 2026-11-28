@@ -29,6 +29,8 @@ export interface BusinessDefinition {
 export interface ModuleInterfaceDeclaration {
 	resource?: string;
 	memory?: string;
+	agentLoop?: { methods: readonly string[]; event: string };
+	memoryMethods?: readonly string[];
 	state?: string[];
 	commands?: string[];
 	settings?: string[];
@@ -70,6 +72,9 @@ export function describeProducts(rows: readonly Product[]) {
 		const phase = !row.installed ? "not-installed" : row.active ? "active" : row.enabled ? "unavailable" : "disabled";
 		const capability = row.conversation;
 		const state = !row.active ? "inactive" : capability ? "available" : "unavailable";
+		const agentLoop = definition.agentLoop ?? {
+			methods: ["modules.conversation.open", "modules.conversation.send", "modules.conversation.cancel"], event: "module.conversation",
+		};
 		const group = (methods: readonly string[]) => ({
 			status: methods.length ? row.active ? "available" : "inactive" : "reserved", methods,
 		});
@@ -77,12 +82,11 @@ export function describeProducts(rows: readonly Product[]) {
 			id: row.id, version: row.version, contractVersion: 1,
 			lifecycle: { phase, installed: row.installed, enabled: row.enabled, active: row.active, restartRequired: row.restartRequired },
 			foundation: {
-				agentLoop: { version: 1, status: state, resource: definition.resource ?? "module",
-					methods: ["modules.conversation.open", "modules.conversation.send", "modules.conversation.cancel"], event: "module.conversation" },
+				agentLoop: { version: 1, status: state, resource: definition.resource ?? "module", ...agentLoop },
 				runtime: { version: 1, status: state, selection: capability?.runtime ?? null, configuredBy: "distribution" },
 				memory: { version: 1, status: !row.active ? "inactive" : capability?.memoryAvailable ? "available" : "unavailable",
 					dependency: capability?.memory ?? definition.memory ?? "optional",
-					methods: ["modules.conversation.memory.snapshot", "modules.conversation.memory.list", "modules.conversation.memory.remember"], snapshot: "on-turn",
+					methods: definition.memoryMethods ?? ["modules.conversation.memory.snapshot", "modules.conversation.memory.list", "modules.conversation.memory.remember"], snapshot: "on-turn",
 					scopes: ["explicit-personal", "module", "resource"] },
 			},
 			interfaces: {
@@ -92,7 +96,7 @@ export function describeProducts(rows: readonly Product[]) {
 				tasks: group(definition.tasks ?? []),
 				recovery: group(definition.recovery ?? []),
 				events: { host: ["plugins.changed"], status: row.active ? "available" : "inactive",
-					names: ["module.conversation", ...(definition.events ?? ["modules.changed"])] },
+					names: [...new Set([agentLoop.event, ...(definition.events ?? ["modules.changed"])])] },
 				navigation: { status: row.active ? "available" : "inactive", view: row.module!.view, sidebar: "module", settings: row.module!.settings ?? null },
 				data: dataInterfaces(row.id),
 				links: { status: definition.exports?.length || definition.imports?.length ? row.active ? "available" : "inactive" : "reserved",

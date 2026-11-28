@@ -6,10 +6,16 @@
 #include "utils.h"
 #include "update_bridge.h"
 #include "single_instance.h"
+#ifdef DREAMFLUTTER_VELOPACK
+#include "uninstall_entry.h"
+#endif
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   InitializeDreamFlutterUpdates();
+#ifdef DREAMFLUTTER_VELOPACK
+  if (DreamFlutterUninstall::IsRunning()) return EXIT_SUCCESS;
+#endif
   // One window per data directory: a second launch shows the running one (V07-02).
   SingleInstance single_instance;
   if (!single_instance.Acquire()) {

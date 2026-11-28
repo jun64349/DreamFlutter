@@ -10,12 +10,15 @@
 | --- | --- |
 | `version` | 会话接口版本，当前为 `1`。 |
 | `runtime` | 当前运行时的 `{id, version}`。 |
-| `defaultResourceId?` | 宿主通用对话的固定资源 ID，目前为 `module`。 |
+| `protocol?` | `custom` 表示产品有专用会话接口，使用 `modules.contracts` 中登记的方法。省略时使用本文的宿主通用接口。 |
+| `defaultResourceId?` | 产品对话的固定资源 ID，宿主通用对话默认使用 `module`。 |
 | `memory?` | `optional` 或 `required`。声明 required 的助手缺少记忆时暂停发送，已有资料仍可打开。 |
 | `memoryAvailable?` | 当前后台可读写记忆。「模块管理」的记忆插件启停在后台重启后生效，`settings.memoryEnabled` 即时生效。收到 `settings.changed` 或 `plugins.changed` 后重读目录和能力。 |
 | `rejectedRuntime?` | 最近未通过校验的候选 `{id, version, reason}`。当前运行时见 `runtime`。 |
 
 工作台和蝶君可用固定资源 ID `module` 打开宿主分配的模块对话。工作台原有交谈和蝶君交办仍沿用各自的协议。后续产品如需按书籍、报告或任务保留上下文，应在自己的目录声明并验证资源 ID。
+
+Super Agent Team 使用专用的固定会话、任务和事件接口。参见[团队协议](super-agent-team.md)。
 
 通过已认证的本机 WebSocket 调用。模块 ID 来自已启用的产品目录，资源归属由模块后台核对。后续操作同时传 `moduleId`、`sessionId`，宿主从会话回查资源。ID 越权或已删除的资源返回 `not_found`。已认证的桌面进程可以调用所有活动模块公开的方法，模块或运行时自己的上下文能力由宿主绑定到其资源。[连接与报文](README.md#连接与报文)
 

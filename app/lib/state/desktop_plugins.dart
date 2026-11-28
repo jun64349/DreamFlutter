@@ -94,9 +94,15 @@ class DesktopPlugins extends ChangeNotifier {
   bool active(String id, {bool fallback = false}) =>
       entries.where((entry) => entry.id == id).firstOrNull?.active ?? fallback;
 
-  Iterable<DesktopPlugin> get activeModules => loaded
-      ? entries.where((entry) => !entry.system && entry.active && _registeredModuleViews.contains(entry.module?.view))
+  Iterable<DesktopPlugin> get _activeCatalogModules => loaded
+      ? entries.where((entry) => !entry.system && entry.active && entry.module != null)
       : const [];
+
+  Iterable<DesktopPlugin> get activeModules =>
+      _activeCatalogModules.where((entry) => _registeredModuleViews.contains(entry.module!.view));
+
+  Iterable<DesktopPlugin> get activeModuleSettings =>
+      _activeCatalogModules.where((entry) => entry.module!.settings != null);
 
   DesktopPlugin? module(String? id) =>
       id == null ? null : activeModules.where((entry) => entry.module!.id == id).firstOrNull;

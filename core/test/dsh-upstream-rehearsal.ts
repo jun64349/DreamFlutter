@@ -53,15 +53,13 @@ async function send(index: number): Promise<void> {
 
 async function assertPlugins(): Promise<void> {
 	const { plugins } = await call<{ plugins: PluginRow[] }>("plugins.list");
-	assert.deepEqual(plugins.map(plugin => plugin.id), ["memory", "workbench", "butterfly"]);
-	const [memory, ...products] = plugins;
-	for (const plugin of plugins) {
-		assert.equal(plugin.dshVersion, version);
-		assert.equal(plugin.installed, true);
-	}
-	for (const product of products) {
-		assert.equal(product.enabled, true);
-		assert.equal(product.active, true);
+	assert.deepEqual(plugins.map(plugin => plugin.id), ["memory", "workbench", "butterfly", "super-agent-team"]);
+	const [memory, workbench, butterfly, team] = plugins;
+	for (const plugin of plugins) assert.equal(plugin.dshVersion, version);
+	assert.equal(memory!.installed, true);
+	assert.equal(team!.installed, false);
+	for (const product of [workbench!, butterfly!]) {
+		assert.ok(product.installed && product.enabled && product.active);
 	}
 	assert.equal(memory!.enabled, false);
 	assert.equal(memory!.active, phase === "seed");

@@ -1,6 +1,6 @@
 # DreamFlutter 文档总目录
 
-当前 Windows 分支为 Preview 3 派生的内部纯净版。[当前交接](HANDOFF.md) · [窗口与设置接入规范](design/plugin-frontend-adaptation.md) · [模块管理实测报文](api/examples/clean-platform.json)
+当前 Windows 分支在 Preview 3 的纯净基线上交付首个团队套件，使用入口见 [Preview 4 试用说明](releases/v2.0.0-preview.4.md)。[当前交接](HANDOFF.md) · [团队后端与前端交接](design/super-agent-team-frontend.md) · [窗口与设置接入规范](design/plugin-frontend-adaptation.md)
 
 按「要做什么」找：接手开发先看第一组；查某个功能怎么设计、怎么调用看第二、三组；查以前为什么这么定看最后几组。
 
@@ -26,6 +26,8 @@
 |---|---|
 | [architecture.md](architecture/architecture.md) | Windows V1.1 的 Flutter、Node、DSH 和早期版本架构 |
 | [模块与 Agent 能力的接口约定](architecture/module-capabilities.md) | 基础模块、可替换的 agent loop、共享与模块记忆、前后端兼容与验收 |
+| [Super Agent Team 首版后端开发计划](architecture/super-agent-team-plan.md) | 总协调和执行者分工、实时回报、故障恢复、前端交接、工期和模型费用估算 |
+| [团队接口](api/super-agent-team.md) · [给前端 Agent 的接入说明](design/super-agent-team-frontend.md) | 本地团队后端、报文回放、固定对话与团队图所需的数据 |
 | [v1.1-system-plugins.md](architecture/v1.1-system-plugins.md) | V1.1.0 的 DSH 后台迁移、内置系统插件与蝶君原生工作空间验收 |
 | [agent-modes.md](architecture/agent-modes.md) | Agent 模式（标准、极简、计划） |
 | [memory-design.md](architecture/memory-design.md) | 记忆系统 |

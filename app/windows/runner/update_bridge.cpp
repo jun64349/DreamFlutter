@@ -4,8 +4,18 @@
 #include <filesystem>
 #ifdef DREAMFLUTTER_VELOPACK
 #include "Velopack.hpp"
+#include "uninstall_entry.h"
 
 namespace {
+void RegisterUninstaller(bool refresh) {
+  const auto current = DreamFlutterUninstall::ExecutablePath().parent_path().parent_path();
+  if (_wcsicmp(current.filename().c_str(), L"current") == 0) {
+    DreamFlutterUninstall::Register(current.parent_path(), refresh);
+  }
+}
+
+void AfterDreamFlutterUpdate(void*, const char*) { RegisterUninstaller(true); }
+
 void BeforeDreamFlutterUninstall(void*, const char*) {
   wchar_t exe[32768];
   const DWORD length = GetModuleFileNameW(nullptr, exe, 32768);
@@ -48,6 +58,9 @@ void InitializeDreamFlutterUpdates() {
   }
   // Applying a package is an explicit action after verification and backup.
   Velopack::VelopackApp::Build().SetAutoApplyOnStartup(false)
+      .OnAfterUpdate(AfterDreamFlutterUpdate)
       .OnBeforeUninstall(BeforeDreamFlutterUninstall).Run();
+  // Setup writes its own entry after the install hook, before the normal first launch.
+  RegisterUninstaller(false);
 #endif
 }

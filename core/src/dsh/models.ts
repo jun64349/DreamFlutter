@@ -5,7 +5,7 @@ import {
 	LlmAdapter, LlmError, ReasoningEffortId, attributionHeaders, type AdapterRegistrationHandle, type GenerateOptions,
 	type LlmResolvedModelInfo, type PreparedAdapterCall, type StreamChunk,
 } from "@deepseek-ai/dsh-llm";
-import { clampThinkingLevel, getSupportedThinkingLevels, type Api, type AssistantMessage, type Model, type ModelThinkingLevel } from "@earendil-works/pi-ai";
+import { clampThinkingLevel, getSupportedThinkingLevels, type Api, type AssistantMessage, type Context as ModelContext, type Model, type ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { classifyFailure, isChannelFailure } from "../gateway/classify.ts";
 import { hasAlternateGatewayKey } from "../gateway/gateway.ts";
@@ -23,11 +23,21 @@ export interface DshModelConfig {
 	runtime(signal?: AbortSignal): Promise<ModelRuntime>;
 }
 
+export type PrepareDshModelCall = (call: {
+	model: Model<Api>;
+	context: ModelContext;
+	reasoning: ModelThinkingLevel;
+	maxTokens?: number;
+	/** The selected virtual model and actual routed member both bound the call. */
+	routedWindow?: number;
+}) => { context: ModelContext; outputLimit?: number; contextWindow?: number };
+
 interface SessionBinding {
 	context(): LedgerContext;
 	/** The active slot's transport retains its per-run authorization and budget wrappers. */
 	runtime?: () => ModelRuntime;
 	attachments?: AttachmentStore;
+	prepareCall?: PrepareDshModelCall;
 	completed?(message: AssistantMessage): void;
 }
 
@@ -68,8 +78,9 @@ export class DshModels extends Service {
 		return task;
 	}
 
-	bindSession(id: string, context: () => LedgerContext, runtime?: () => ModelRuntime, attachments?: AttachmentStore): () => void {
-		const binding = { context, runtime, attachments };
+	bindSession(id: string, context: () => LedgerContext, runtime?: () => ModelRuntime, attachments?: AttachmentStore,
+		prepareCall?: PrepareDshModelCall): () => void {
+		const binding = { context, runtime, attachments, prepareCall };
 		this.sessions.set(id, binding);
 		return () => { if (this.sessions.get(id) === binding) this.sessions.delete(id); };
 	}
@@ -131,23 +142,34 @@ class GatewayAdapter extends LlmAdapter {
 		for (let attempt = 0; attempt < 3; attempt++) {
 			options.signal?.throwIfAborted();
 			let model = selected, reasoning = clampThinkingLevel(selected, thinking);
+			let routedWindow: number | undefined;
 			if (virtual) {
+				let memberWindow: number | undefined;
 				const route = await withDshRouteSession(options.sessionId, () => runtime.resolveModel(selected, transcript.messages, {
 					reason: failed ? "retry" : "user", thinkingLevel: thinking, state, signal: options.signal, failed,
-				}));
+				}), binding?.prepareCall && (window => { memberWindow = window; }));
 				model = route.model;
 				reasoning = route.thinkingLevel;
 				state = route.state as RouteState | undefined;
+				routedWindow = Math.min(selected.contextWindow, model.contextWindow, memberWindow ?? Infinity);
 			}
 			const consumer = new AbortController();
 			const signal = options.signal ? AbortSignal.any([options.signal, consumer.signal]) : consumer.signal;
-			const maxTokens = options.maxTokens && model.maxTokens > 0 ? Math.min(options.maxTokens, model.maxTokens) : options.maxTokens;
+			let maxTokens = options.maxTokens && model.maxTokens > 0 ? Math.min(options.maxTokens, model.maxTokens) : options.maxTokens;
+			const call = binding?.prepareCall?.({ model, context: transcript, reasoning, maxTokens, routedWindow });
+			if (call?.contextWindow !== undefined) model = { ...model, contextWindow: call.contextWindow };
+			if (call?.outputLimit !== undefined) {
+				maxTokens = call.outputLimit;
+				// Some provider adapters add a thinking allowance to maxTokens. Their
+				// model-level cap also needs to respect the reserved response budget.
+				model = { ...model, maxTokens };
+			}
 			const bound = binding?.context();
 			const context: LedgerContext = {
 				...bound, sessionId: bound?.sessionId ?? options.sessionId ?? null,
 				purpose: options.purpose === "compaction" ? "compaction" : bound?.purpose ?? (options.purpose || !options.sessionId ? "auxiliary" : "conversation"),
 			};
-			const stream = withLedgerContext(context, () => runtime.streamSimple(model, transcript, {
+			const stream = withLedgerContext(context, () => runtime.streamSimple(model, call?.context ?? transcript, {
 				maxTokens, temperature: options.temperature, reasoning: reasoning === "off" ? undefined : reasoning, signal,
 				sessionId: options.sessionId, headers: attributionHeaders(),
 			}));

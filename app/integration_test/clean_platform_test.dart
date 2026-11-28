@@ -64,8 +64,15 @@ void main() {
           final close = find.byType(OverlayCloseButton);
           await h.tap(tester, _nav('manage'));
           expect(_key('settings-模块管理'), findsOneWidget);
-          expect(agent.desktopPlugins.entries.map((entry) => entry.id), unorderedEquals(['workbench', 'butterfly', 'memory']));
-          expect(find.text('暂无可安装模块'), findsOneWidget);
+          expect(agent.desktopPlugins.entries.where((entry) => entry.system).map((entry) => entry.id),
+            unorderedEquals(['workbench', 'butterfly', 'memory']));
+          const teamId = 'super-agent-team';
+          final includesTeam = File(p.join(packageRoot, 'core', 'src', 'dsh', 'plugins', 'packages', teamId, 'manifest.ts')).existsSync();
+          expect(agent.desktopPlugins.entries.where((entry) => !entry.system).map((entry) => entry.id),
+            orderedEquals(includesTeam ? [teamId] : <String>[]));
+          expect(find.text('暂无可安装模块'), includesTeam ? findsNothing : findsOneWidget);
+          if (includesTeam) expect(_action(teamId, '安装'), findsOneWidget);
+          expect(_nav(teamId), findsNothing);
           expect(find.text('同步目录'), findsNothing);
           expect(find.text('本地发行目录'), findsNothing);
           for (final id in ['workbench', 'butterfly', 'memory']) {

@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "context": "SQLite 确定性回放。本地模拟写入意图和重启，使用固定时间与编号，未调用模型。",
+  "moduleId": "super-agent-team",
+  "eventName": "modules.team.event",
+  "open": {
+    "version": 1,
+    "cursor": 6,
+    "availability": {
+      "available": true
+    },
+    "tasks": [
+      {
+        "id": "fixture-task-notes",
+        "title": "整理兼容性摘要",
+        "instructions": "提取 Windows 支持结论，保存 notes.md。",
+        "status": "running",
+        "priority": 0,
+        "outputName": "notes.md",
+        "limits": {},
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "generation": 1,
+        "dependencies": [],
+        "inputArtifactIds": [],
+        "sourceIds": [],
+        "createdAt": 1795420800000,
+        "updatedAt": 1795420800000
+      }
+    ],
+    "attempts": [
+      {
+        "id": "fixture-attempt-notes",
+        "attemptId": "fixture-attempt-notes",
+        "generation": 1,
+        "taskId": "fixture-task-notes",
+        "role": "worker",
+        "model": "fixture/worker",
+        "workspace": "workspaces/fixture-attempt-notes",
+        "scope": {
+          "readArtifactIds": [],
+          "readSourceIds": []
+        },
+        "status": "running",
+        "phase": "starting",
+        "phaseSince": 1795420800000,
+        "lastActivityAt": 1795420800000,
+        "lastProgressAt": 1795420800000,
+        "repeatedOperations": 0,
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "startedAt": 1795420800000
+      }
+    ],
+    "operations": [
+      {
+        "id": "fixture-operation-notes",
+        "taskId": "fixture-task-notes",
+        "attemptId": "fixture-attempt-notes",
+        "generation": 1,
+        "key": "fixture-operation-notes",
+        "kind": "artifact.write",
+        "target": "artifacts/fixture-notes",
+        "status": "pending",
+        "createdAt": 1795420800000,
+        "updatedAt": 1795420800000
+      }
+    ],
+    "artifacts": [],
+    "messages": [],
+    "edges": [
+      {
+        "id": "[\"assigned\",\"fixture-task-notes\",\"fixture-attempt-notes\"]",
+        "kind": "assigned",
+        "from": "fixture-task-notes",
+        "to": "fixture-attempt-notes"
+      },
+      {
+        "id": "[\"assigned\",\"router\",\"fixture-task-notes\"]",
+        "kind": "assigned",
+        "from": "router",
+        "to": "fixture-task-notes"
+      },
+      {
+        "id": "[\"workspace\",\"fixture-attempt-notes\",\"workspaces/fixture-attempt-notes\"]",
+        "kind": "workspace",
+        "from": "fixture-attempt-notes",
+        "to": "workspaces/fixture-attempt-notes"
+      }
+    ],
+    "alerts": [],
+    "sessionId": "team-router",
+    "sources": []
+  },
+  "steps": [
+    {
+      "trigger": "task.pause",
+      "status": "pausing",
+      "replay": {
+        "version": 1,
+        "cursor": 7,
+        "events": [
+          {
+            "version": 1,
+            "type": "task.control",
+            "at": 1795420801000,
+            "taskId": "fixture-task-notes",
+            "data": {
+              "action": "pause",
+              "commandId": "fixture-pause",
+              "task": {
+                "id": "fixture-task-notes",
+                "title": "整理兼容性摘要",
+                "instructions": "提取 Windows 支持结论，保存 notes.md。",
+                "status": "pausing",
+                "priority": 0,
+                "outputName": "notes.md",
+                "limits": {},
+                "usage": {
+                  "tokens": 0,
+                  "costMicros": 0,
+                  "rounds": 0
+                },
+                "generation": 1,
+                "dependencies": [],
+                "inputArtifactIds": [],
+                "sourceIds": [],
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420801000,
+                "pauseReason": "user",
+                "autoResume": false
+              }
+            },
+            "seq": 7
+          }
+        ]
+      }
+    },
+    {
+      "trigger": "backend_restart",
+      "status": "needs_recovery",
+      "replay": {
+        "version": 1,
+        "cursor": 10,
+        "events": [
+          {
+            "version": 1,
+            "type": "operation.receipt",
+            "at": 1795420802000,
+            "taskId": "fixture-task-notes",
+            "attemptId": "fixture-attempt-notes",
+            "data": {
+              "operation": {
+                "id": "fixture-operation-notes",
+                "taskId": "fixture-task-notes",
+                "attemptId": "fixture-attempt-notes",
+                "generation": 1,
+                "key": "fixture-operation-notes",
+                "kind": "artifact.write",
+                "target": "artifacts/fixture-notes",
+                "status": "unknown",
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420802000,
+                "evidence": "Attempt stopped before a receipt was recorded",
+                "actor": "recovery"
+              }
+            },
+            "seq": 8
+          },
+          {
+            "version": 1,
+            "type": "attempt.finished",
+            "at": 1795420802000,
+            "taskId": "fixture-task-notes",
+            "attemptId": "fixture-attempt-notes",
+            "data": {
+              "attempt": {
+                "id": "fixture-attempt-notes",
+                "attemptId": "fixture-attempt-notes",
+                "generation": 1,
+                "taskId": "fixture-task-notes",
+                "role": "worker",
+                "model": "fixture/worker",
+                "workspace": "workspaces/fixture-attempt-notes",
+                "scope": {
+                  "readArtifactIds": [],
+                  "readSourceIds": []
+                },
+                "status": "interrupted",
+                "phase": "starting",
+                "phaseSince": 1795420800000,
+                "lastActivityAt": 1795420800000,
+                "lastProgressAt": 1795420800000,
+                "repeatedOperations": 0,
+                "usage": {
+                  "tokens": 0,
+                  "costMicros": 0,
+                  "rounds": 0
+                },
+                "startedAt": 1795420800000,
+                "endedAt": 1795420802000
+              }
+            },
+            "seq": 9
+          },
+          {
+            "version": 1,
+            "type": "task.status",
+            "at": 1795420802000,
+            "taskId": "fixture-task-notes",
+            "data": {
+              "task": {
+                "id": "fixture-task-notes",
+                "title": "整理兼容性摘要",
+                "instructions": "提取 Windows 支持结论，保存 notes.md。",
+                "status": "needs_recovery",
+                "priority": 0,
+                "outputName": "notes.md",
+                "limits": {},
+                "usage": {
+                  "tokens": 0,
+                  "costMicros": 0,
+                  "rounds": 0
+                },
+                "generation": 1,
+                "dependencies": [],
+                "inputArtifactIds": [],
+                "sourceIds": [],
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420802000,
+                "pauseReason": "user",
+                "autoResume": false
+              }
+            },
+            "seq": 10
+          }
+        ]
+      }
+    },
+    {
+      "trigger": "recovery.resolve",
+      "status": "paused",
+      "replay": {
+        "version": 1,
+        "cursor": 12,
+        "events": [
+          {
+            "version": 1,
+            "type": "operation.receipt",
+            "at": 1795420803000,
+            "taskId": "fixture-task-notes",
+            "attemptId": "fixture-attempt-notes",
+            "data": {
+              "operation": {
+                "id": "fixture-operation-notes",
+                "taskId": "fixture-task-notes",
+                "attemptId": "fixture-attempt-notes",
+                "generation": 1,
+                "key": "fixture-operation-notes",
+                "kind": "artifact.write",
+                "target": "artifacts/fixture-notes",
+                "status": "not_applied",
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420803000,
+                "evidence": "确认尚未生成这份文件。",
+                "actor": "user"
+              }
+            },
+            "seq": 11
+          },
+          {
+            "version": 1,
+            "type": "task.status",
+            "at": 1795420803000,
+            "taskId": "fixture-task-notes",
+            "data": {
+              "task": {
+                "id": "fixture-task-notes",
+                "title": "整理兼容性摘要",
+                "instructions": "提取 Windows 支持结论，保存 notes.md。",
+                "status": "paused",
+                "priority": 0,
+                "outputName": "notes.md",
+                "limits": {},
+                "usage": {
+                  "tokens": 0,
+                  "costMicros": 0,
+                  "rounds": 0
+                },
+                "generation": 1,
+                "dependencies": [],
+                "inputArtifactIds": [],
+                "sourceIds": [],
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420803000,
+                "pauseReason": "user",
+                "autoResume": false
+              }
+            },
+            "seq": 12
+          }
+        ]
+      }
+    },
+    {
+      "trigger": "task.resume",
+      "status": "queued",
+      "replay": {
+        "version": 1,
+        "cursor": 13,
+        "events": [
+          {
+            "version": 1,
+            "type": "task.control",
+            "at": 1795420804000,
+            "taskId": "fixture-task-notes",
+            "data": {
+              "action": "resume",
+              "commandId": "fixture-resume",
+              "task": {
+                "id": "fixture-task-notes",
+                "title": "整理兼容性摘要",
+                "instructions": "提取 Windows 支持结论，保存 notes.md。",
+                "status": "queued",
+                "priority": 0,
+                "outputName": "notes.md",
+                "limits": {},
+                "usage": {
+                  "tokens": 0,
+                  "costMicros": 0,
+                  "rounds": 0
+                },
+                "generation": 1,
+                "dependencies": [],
+                "inputArtifactIds": [],
+                "sourceIds": [],
+                "createdAt": 1795420800000,
+                "updatedAt": 1795420804000
+              }
+            },
+            "seq": 13
+          }
+        ]
+      }
+    }
+  ]
+}

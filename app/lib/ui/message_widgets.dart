@@ -155,7 +155,6 @@ class _UserBubbleState extends State<_UserBubble> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final agent = AgentScope.of(context);
     final item = widget.item;
     final branch = agent.active?.branchFor(item);
@@ -186,18 +185,7 @@ class _UserBubbleState extends State<_UserBubble> {
               padding: const EdgeInsets.only(bottom: 6),
               child: Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.end, children: [for (final m in attached) MentionChip(mention: m)]),
             ),
-          if (question.isNotEmpty)
-            LayoutBuilder(builder: (context, constraints) => ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .78),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-                decoration: BoxDecoration(color: colors.userBubble, borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(4))),
-                child: _FoldingText(text: question, style: context.text.bodyMedium?.copyWith(
-                  fontFamily: AppTokens.kaiFamily, fontFamilyFallback: AppTokens.kaiFallback,
-                  fontStyle: FontStyle.normal, color: colors.onUserBubble, fontSize: 14, height: 1.6, letterSpacing: 0, wordSpacing: 0,
-                )),
-              ),
-            )),
+          if (question.isNotEmpty) ConversationUserText(text: question),
           SizedBox(
             height: 26,
             child: Row(
@@ -244,6 +232,29 @@ class _UserBubbleState extends State<_UserBubble> {
         ],
       ),
     );
+  }
+}
+
+/// The styled, foldable text of a user's message.
+class ConversationUserText extends StatelessWidget {
+  const ConversationUserText({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return LayoutBuilder(builder: (context, constraints) => ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: constraints.maxWidth * .78),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+        decoration: BoxDecoration(color: colors.userBubble, borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(4))),
+        child: _FoldingText(text: text, style: context.text.bodyMedium?.copyWith(
+          fontFamily: AppTokens.kaiFamily, fontFamilyFallback: AppTokens.kaiFallback,
+          fontStyle: FontStyle.normal, color: colors.onUserBubble, fontSize: 14, height: 1.6, letterSpacing: 0, wordSpacing: 0,
+        )),
+      ),
+    ));
   }
 }
 

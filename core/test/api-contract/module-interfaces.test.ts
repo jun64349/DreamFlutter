@@ -9,13 +9,13 @@ import { startContractHarness, expectRpcError } from "./harness.ts";
 const docs = new URL("../../../docs/", import.meta.url);
 const slug = (name: string) => name.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/g, "-");
 
-test("this build declares the shared capabilities for both built-in products", async t => {
+test("this build declares the shared capabilities for both built-ins and a discoverable team", async t => {
 	const api = await startContractHarness(t, { dshWorkbench: true });
 	const discover = () => api.call<ReturnType<typeof describeProducts>>("modules.contracts", {});
 	const initial = await discover();
 	assert.equal(initial.version, 1);
 	const products = initial.modules.map(product => product.id);
-	assert.deepEqual(products.sort(), ["butterfly", "workbench"]);
+	assert.deepEqual(products.sort(), ["butterfly", "super-agent-team", "workbench"]);
 	const pluginList = await api.call<{plugins: {id: string; module?: {id: string}}[]}>("plugins.list");
 	assert.deepEqual(pluginList.plugins.flatMap(row => row.module ? [row.module.id] : []).sort(), products);
 	assert.deepEqual(initial.lifecyclePhases, ["not-installed", "disabled", "active", "unavailable"]);
@@ -33,7 +33,8 @@ test("this build declares the shared capabilities for both built-in products", a
 	};
 	for (const product of initial.modules) {
 		assert.deepEqual(Object.keys(product.foundation).sort(), ["agentLoop","memory","runtime"]);
-		assert.ok(product.foundation.memory.methods.includes("modules.conversation.memory.snapshot"));
+		if (product.id === "super-agent-team") assert.deepEqual(product.foundation.memory.methods, []);
+		else assert.ok(product.foundation.memory.methods.includes("modules.conversation.memory.snapshot"));
 		assert.deepEqual(Object.keys(product.interfaces).sort(), ["business","commands","data","events","links","navigation","recovery","settings","state","tasks"]);
 		const { business, state, commands, settings, tasks, recovery, events } = product.interfaces;
 		assert.deepEqual(Object.keys(business).sort(), ["actions", "docs", "records", "states", "status", "version"]);
@@ -50,8 +51,9 @@ test("this build declares the shared capabilities for both built-in products", a
 	}
 	assert.equal(api.faux.state.callCount, 0, "discovering any of the products does not request a model");
 	for (const product of initial.modules) {
-		assert.equal(product.foundation.agentLoop.status, "available");
-		assert.equal(product.foundation.memory.status, "available");
+		const status = product.id === "super-agent-team" ? "inactive" : "available";
+		assert.equal(product.foundation.agentLoop.status, status);
+		assert.equal(product.foundation.memory.status, status);
 		assert.equal(product.interfaces.links.status, "reserved");
 		assert.deepEqual(product.interfaces.data.exports, []);
 		assert.deepEqual(product.interfaces.data.imports, []);

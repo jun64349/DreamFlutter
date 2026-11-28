@@ -64,7 +64,10 @@ for directory in ("core/src", "core/assets"):
         if path.is_file():
             other = payload / path.relative_to(source)
             assert sha256(other) == sha256(path), other
-for relative in ("core/package.json", "docs/api/examples/clean-platform.json"):
+team_docs = ("docs/api/super-agent-team.md", "docs/design/super-agent-team-frontend.md")
+development_docs = [path for path in team_docs if (source / path).is_file()]
+development_docs += [path.relative_to(source) for path in (source / "docs/api/examples").glob("super-agent-team*.json")]
+for relative in ("core/package.json", "docs/api/examples/clean-platform.json", *development_docs):
     assert sha256(source / relative) == sha256(payload / relative), relative
 for path in (output / ".frozen-release").rglob("*"):
     if path.is_file():

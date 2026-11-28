@@ -168,11 +168,23 @@ class Preferences {
   /// Widths the user dragged the sidebar and the details panel to (0.4, extra test 8).
   static const sidebarWidths = (min: 232.0, initial: 264.0, max: 420.0);
   static const panelWidths = (min: 280.0, initial: 312.0, max: 560.0);
+  static const teamChatWidths = (min: 300.0, initial: 380.0, max: 620.0);
+  static const teamChatHeights = (min: 200.0, initial: 310.0, max: 520.0);
 
   double get sidebarWidth => (_prefs.getDouble('sidebarWidth') ?? sidebarWidths.initial).clamp(sidebarWidths.min, sidebarWidths.max);
   Future<void> setSidebarWidth(double value) => _prefs.setDouble('sidebarWidth', value);
   double get panelWidth => (_prefs.getDouble('panelWidth') ?? panelWidths.initial).clamp(panelWidths.min, panelWidths.max);
   Future<void> setPanelWidth(double value) => _prefs.setDouble('panelWidth', value);
+
+  String get teamChatDock => switch (_prefs.getString('teamChatDock')) {
+    'bottom' => 'bottom',
+    _ => 'right',
+  };
+  Future<void> setTeamChatDock(String value) => _prefs.setString('teamChatDock', value == 'bottom' ? 'bottom' : 'right');
+  double get teamChatWidth => (_prefs.getDouble('teamChatWidth') ?? teamChatWidths.initial).clamp(teamChatWidths.min, teamChatWidths.max);
+  Future<void> setTeamChatWidth(double value) => _prefs.setDouble('teamChatWidth', value.clamp(teamChatWidths.min, teamChatWidths.max));
+  double get teamChatHeight => (_prefs.getDouble('teamChatHeight') ?? teamChatHeights.initial).clamp(teamChatHeights.min, teamChatHeights.max);
+  Future<void> setTeamChatHeight(double value) => _prefs.setDouble('teamChatHeight', value.clamp(teamChatHeights.min, teamChatHeights.max));
 
   /// 「入门 5 课」progress (state/onboarding.dart, route step 4).
   ({int lesson, int step, bool closed, bool waitingForReport}) get tour => (

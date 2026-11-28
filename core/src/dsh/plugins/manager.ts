@@ -1,4 +1,5 @@
 import type { Fiber } from "@deepseek-ai/cordis";
+import { join } from "node:path";
 import { requireStr, RpcError, type Core, type CoreModule } from "../../core.ts";
 import type { Llm } from "../../modules/llm.ts";
 import { writeSystemPlugins, type InstalledBundle, type SystemPluginSelection } from "../system-plugins.ts";
@@ -9,7 +10,7 @@ import { compareVersions } from "../../update/release.ts";
 import type { DesktopModule, ModuleHost } from "./desktop-module.ts";
 import { MemoryModule } from "../../modules/memory.ts";
 import type { ModuleConversations } from "../capabilities/conversation/index.ts";
-import type { ConversationModule, RuntimeSelection } from "../capabilities/conversation/contracts.ts";
+import { conversationInterfaceVersion, type ConversationModule, type RuntimeSelection } from "../capabilities/conversation/contracts.ts";
 import { defaultModuleConversation } from "../capabilities/conversation/default-module.ts";
 import { dataInterfaces, describeProducts, ModuleLinks } from "../capabilities/module-contracts.ts";
 
@@ -67,7 +68,7 @@ export class PluginManager implements CoreModule {
 			if (!installed?.enabled || installed.version !== bundle.manifest.version) continue;
 			try {
 				await this.mount(bundle, installed);
-				this.activate(bundle);
+				await this.activate(bundle);
 			}
 			catch (error) { this.core.log.warn(`plugin ${bundle.id} did not load`, error); }
 		}
@@ -78,7 +79,10 @@ export class PluginManager implements CoreModule {
 		this.running = false;
 		for (const distribution of this.distributions.values()) distribution.stop();
 		await this.pending;
-		for (const bundle of [...this.active.keys()].reverse()) await this.unmount(bundle);
+		for (const bundle of [...this.active.keys()].reverse()) {
+			try { await this.unmount(bundle, "close"); }
+			catch (error) { this.core.log.warn(`plugin ${bundle.id} did not close`, error); }
+		}
 		await Promise.all(this.builtins.map(id => this.conversations.unbind(id)));
 	}
 
@@ -123,7 +127,7 @@ export class PluginManager implements CoreModule {
 			const resourceVersion = installed?.resource?.version;
 			const availableVersion = distribution?.available() ?? null;
 			const active = this.active.has(bundle);
-			const conversation = bundle.module !== undefined ? this.conversations.status(bundle.module.id) : undefined;
+			const conversation = this.conversationStatus(bundle);
 			return {
 				id: bundle.id, title: bundle.title, description: bundle.description,
 				packageName: bundle.manifest.name, source: "梦蝶适配", dshVersion, kind: "catalog",
@@ -138,6 +142,14 @@ export class PluginManager implements CoreModule {
 				...(conversation && { conversation }),
 			};
 		})] };
+	}
+
+	private conversationStatus(bundle: CatalogBundle) {
+		if (!bundle.module || !this.active.has(bundle)) return;
+		const definition = bundle.manifest.dreamflutter?.conversation;
+		if (!definition || !("protocol" in definition)) return this.conversations.status(bundle.module.id);
+		return { version: conversationInterfaceVersion, ...definition,
+			memoryAvailable: !!this.core.cordis.get("dfMemory") && this.core.settings.get().memoryEnabled };
 	}
 
 	private listBuiltins() {
@@ -284,12 +296,18 @@ export class PluginManager implements CoreModule {
 				this.save(selection);
 			}
 			catch (error) {
-				if (shouldBeActive && !wasActive) await this.unmount(bundle);
+				if (shouldBeActive && !wasActive) await this.unmount(bundle, "close");
 				throw error;
 			}
 		}
 		if (!shouldBeActive && wasActive) await this.unmount(bundle);
-		if (shouldBeActive && !wasActive) this.activate(bundle);
+		if (shouldBeActive && !wasActive) {
+			try { await this.activate(bundle); }
+			catch (error) {
+				this.core.log.warn(`plugin ${bundle.id} did not activate`, error);
+				throw new RpcError("unavailable", `「${bundle.title}」未能启用，请重试。`);
+			}
+		}
 		return changed || wasActive !== shouldBeActive;
 	}
 
@@ -312,8 +330,9 @@ export class PluginManager implements CoreModule {
 		}
 		let fiber: Fiber | undefined;
 		const host = bundle.module !== undefined ? this.moduleHost(bundle.module.id, curatedData,
+			bundle.manifest.dreamflutter?.interfaces?.events ?? [],
 			() => fiber !== undefined && this.active.get(bundle) === fiber) : undefined;
-		fiber = ctx.plugin(plugin, host);
+		fiber = ctx.plugin(plugin, host && (bundle.extendHost?.(this.core, host) ?? host));
 		try {
 			await fiber;
 			if (!ctx.get(bundle.service)) throw new Error(`${bundle.id} did not provide ${bundle.service}`);
@@ -325,28 +344,46 @@ export class PluginManager implements CoreModule {
 		}
 	}
 
-	private moduleHost(id: string, curatedData: unknown, isCurrentMount: () => boolean): ModuleHost {
+	private moduleHost(id: string, curatedData: unknown, events: readonly string[], isCurrentMount: () => boolean): ModuleHost {
+		const memory = this.core.module(MemoryModule)?.bindModule(id, isCurrentMount);
 		return {
 			savedData: this.selection.moduleData?.[id],
 			curatedData,
+			dataDir: join(this.core.paths.dataDir, "modules", id),
 			llm: this.llm,
 			conversations: this.conversations.forModule(id, isCurrentMount),
+			memory: {
+				available: () => memory?.available() === true,
+				context: (resourceId, prompt) => memory?.context(resourceId, prompt) ?? "",
+			},
 			save: data => {
+				if (!isCurrentMount()) throw new RpcError("unavailable", "这个模块实例尚未启用或已经关闭。");
 				if (this.core.maintenance) throw new RpcError("busy", this.core.maintenance);
 				this.save({ ...this.selection, moduleData: { ...this.selection.moduleData, [id]: data } });
 			},
-			changed: () => this.core.broadcast({ event: "modules.changed", id }),
-			forgetConversation: resourceId => this.conversations.forget(id, resourceId),
+			changed: () => { if (isCurrentMount()) this.core.broadcast({ event: "modules.changed", id }); },
+			publish: (event, record) => {
+				if (isCurrentMount() && events.includes(event)) this.core.broadcast({ event, id, record });
+			},
+			forgetConversation: resourceId => { if (isCurrentMount()) this.conversations.forget(id, resourceId); },
 		};
 	}
 
-	private activate(bundle: CatalogBundle): void {
+	private async activate(bundle: CatalogBundle): Promise<void> {
 		if (!bundle.module) return;
 		const module = this.moduleService(bundle);
 		if (!module) return;
-		module.activate();
-		this.bindConversation(bundle.module.id, module.conversation ?? defaultModuleConversation(bundle.title),
-			() => this.active.has(bundle), bundle.manifest.dreamflutter?.conversation?.runtime);
+		try {
+			module.activate();
+			const definition = bundle.manifest.dreamflutter?.conversation;
+			if (definition && "protocol" in definition) return;
+			this.bindConversation(bundle.module.id, module.conversation ?? defaultModuleConversation(bundle.title),
+				() => this.active.has(bundle), definition?.runtime);
+		} catch (error) {
+			try { await this.unmount(bundle, "close"); }
+			catch (cleanupError) { this.core.log.warn(`plugin ${bundle.id} cleanup failed`, cleanupError); }
+			throw error;
+		}
 	}
 
 	private bindConversation(id: string, module: ConversationModule, active: () => boolean, runtime?: RuntimeSelection): void {
@@ -354,13 +391,17 @@ export class PluginManager implements CoreModule {
 		this.conversations.bind(id, module, memory, runtime);
 	}
 
-	private async unmount(bundle: CatalogBundle): Promise<void> {
+	private async unmount(bundle: CatalogBundle, reason: "disable" | "close" = "disable"): Promise<void> {
 		const fiber = this.active.get(bundle);
 		this.active.delete(bundle);
 		try {
 			if (bundle.module !== undefined) {
 				const stopped = this.conversations.unbind(bundle.module.id);
-				try { this.moduleService(bundle)?.deactivate(); }
+				const service = this.moduleService(bundle);
+				try {
+					if (reason === "close" && service?.close) await service.close();
+					else await service?.deactivate();
+				}
 				finally { await stopped; }
 			}
 		} finally {

@@ -1,7 +1,7 @@
 {
   "name": "dreamflutter-core",
   "private": true,
-  "version": "2.0.0-internal.clean.1",
+  "version": "2.0.0-preview.5",
   "description": "DreamFlutter local desktop service with embedded DeepSeek Harness and Cordis system plugins.",
   "type": "module",
   "engines": {

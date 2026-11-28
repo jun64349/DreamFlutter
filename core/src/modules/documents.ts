@@ -249,6 +249,22 @@ export async function convertDocument(path: string): Promise<ConvertedDocument> 
 }
 
 const KIND_LABEL: Record<DocumentKind, string> = { pdf: "PDF", docx: "Word", xlsx: "Excel", pptx: "PowerPoint", text: "文本" };
+// Match the team source upload limit when the client asks for full text.
+const FULL_TEXT_BYTES = 512 * 1024;
+
+function truncateUtf8(text: string, maxBytes: number): { text: string; truncated: boolean } {
+	if (Buffer.byteLength(text, "utf8") <= maxBytes) return { text, truncated: false };
+	const raw = Buffer.from(text, "utf8").subarray(0, maxBytes);
+	let cut = raw.length;
+	let start = raw.length - 1;
+	while (start >= 0 && (raw[start]! & 0xc0) === 0x80) start--;
+	if (start >= 0 && (raw[start]! & 0x80) !== 0) {
+		const lead = raw[start]!;
+		const expected = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : 2;
+		if (raw.length - start < expected) cut = start;
+	}
+	return { text: raw.subarray(0, cut).toString("utf8"), truncated: true };
+}
 
 /**
  * `files.convert` for the window, and the `read_document` tool (standard
@@ -262,6 +278,10 @@ export class DocumentsModule implements CoreModule {
 	constructor(core: Core) {
 		core.register("files.convert", async (params) => {
 			const doc = await this.convert(requireStr(params.path, "path"));
+			if (params.full === true) {
+				const { text, truncated } = truncateUtf8(doc.text, FULL_TEXT_BYTES);
+				return { ...doc, text, truncated, kindLabel: KIND_LABEL[doc.kind] };
+			}
 			const preview = doc.large ? doc.text.slice(0, 2000) : doc.text;
 			return { ...doc, text: preview, kindLabel: KIND_LABEL[doc.kind] };
 		});

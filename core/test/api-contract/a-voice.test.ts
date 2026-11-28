@@ -70,10 +70,11 @@ test("voice keys use an isolated credential directory and uninstall rejects deve
 	}
 	assert.deepEqual(await api.call("voice.setKey", { key: null }), { configured: false });
 	await expectRpcError(api.call("uninstall.preview"), "unavailable");
+	await expectRpcError(api.call("uninstall.prepareExit"), "unavailable");
 	assert.deepEqual(await api.call("uninstall.preservedData"), { candidates: [] });
 	await expectRpcError(api.call("uninstall.restorePreservedData", { path: join(api.dir, "nonexistent") }), "unavailable");
 	await expectRpcError(api.call("uninstall.start", { keepData: true, windowPid: 123 }), "unavailable");
-	for (const method of ["uninstall.preview", "uninstall.preservedData", "uninstall.restorePreservedData", "uninstall.start"])
+	for (const method of ["uninstall.preview", "uninstall.prepareExit", "uninstall.preservedData", "uninstall.restorePreservedData", "uninstall.start"])
 		await assert.rejects(api.core.call(method, {}), { code: "forbidden" });
 });
 

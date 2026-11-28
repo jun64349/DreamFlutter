@@ -1,0 +1,1282 @@
+{
+  "version": 1,
+  "origin": "source-tree preflight via authenticated WebSocket",
+  "model": "scripted-loopback",
+  "description": "已认证的本机接口截取。初始帧有两项工作进行中，顺序注入随后收到的推送可看到 Worker 交付文件。",
+  "snapshot": {
+    "version": 1,
+    "cursor": 33,
+    "availability": {
+      "available": true
+    },
+    "tasks": [
+      {
+        "id": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "title": "资料核对 1",
+        "instructions": "读取附件，摘录真实内容并写入 report.md。",
+        "status": "running",
+        "priority": 0,
+        "outputName": "report.md",
+        "limits": {
+          "maxParallel": 1
+        },
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "generation": 1,
+        "dependencies": [],
+        "inputArtifactIds": [],
+        "sourceMessageId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "sourceIds": [
+          "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+        ],
+        "createdAt": 1795419404443,
+        "updatedAt": 1795419404455
+      },
+      {
+        "id": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "title": "资料核对 2",
+        "instructions": "读取附件，摘录真实内容并写入 report.md。",
+        "status": "running",
+        "priority": 0,
+        "outputName": "report.md",
+        "limits": {
+          "maxParallel": 1
+        },
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "generation": 1,
+        "dependencies": [],
+        "inputArtifactIds": [],
+        "sourceMessageId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "sourceIds": [
+          "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+        ],
+        "createdAt": 1795419404513,
+        "updatedAt": 1795419404520
+      }
+    ],
+    "attempts": [
+      {
+        "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "generation": 1,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "role": "worker",
+        "model": "df-cebf16b11/team-fixture",
+        "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "scope": {
+          "readArtifactIds": [],
+          "readSourceIds": [
+            "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+          ]
+        },
+        "status": "running",
+        "phase": "tool",
+        "phaseSince": 1795419404904,
+        "lastActivityAt": 1795419404904,
+        "lastProgressAt": 1795419404757,
+        "repeatedOperations": 1,
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "startedAt": 1795419404520,
+        "tool": "read_workspace_text",
+        "operationKey": "a0856c9a331b7d50090d5d738b414e3e2408a1ad9b8060b08fe11c6d75ee3a90"
+      },
+      {
+        "id": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "generation": 1,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "role": "worker",
+        "model": "df-cebf16b11/team-fixture",
+        "workspace": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "scope": {
+          "readArtifactIds": [],
+          "readSourceIds": [
+            "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+          ]
+        },
+        "status": "running",
+        "phase": "model",
+        "phaseSince": 1795419404910,
+        "lastActivityAt": 1795419404910,
+        "lastProgressAt": 1795419404709,
+        "repeatedOperations": 1,
+        "usage": {
+          "tokens": 0,
+          "costMicros": 0,
+          "rounds": 0
+        },
+        "startedAt": 1795419404455,
+        "operationKey": "a0856c9a331b7d50090d5d738b414e3e2408a1ad9b8060b08fe11c6d75ee3a90"
+      }
+    ],
+    "operations": [],
+    "artifacts": [],
+    "messages": [
+      {
+        "id": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "commandId": "send:dispatch-1",
+        "turnId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "role": "user",
+        "state": "completed",
+        "text": "派两个 Worker 分别核对资料并各交一份报告。",
+        "sourceIds": [
+          "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+        ],
+        "sourceMessageIds": [],
+        "createdSeq": 2,
+        "createdAt": 1795419404092,
+        "updatedAt": 1795419404092
+      },
+      {
+        "id": "reply-a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "turnId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "role": "router",
+        "state": "completed",
+        "text": "两个工单均已登记。",
+        "sourceIds": [],
+        "sourceMessageIds": [
+          "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918"
+        ],
+        "createdSeq": 3,
+        "createdAt": 1795419404093,
+        "updatedAt": 1795419404633
+      },
+      {
+        "id": "worker-dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "role": "worker",
+        "state": "streaming",
+        "text": "正在读取分给我的本地资料。",
+        "sourceIds": [],
+        "sourceMessageIds": [],
+        "createdSeq": 22,
+        "createdAt": 1795419404706,
+        "updatedAt": 1795419404706
+      },
+      {
+        "id": "worker-2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "role": "worker",
+        "state": "streaming",
+        "text": "正在读取分给我的本地资料。",
+        "sourceIds": [],
+        "sourceMessageIds": [],
+        "createdSeq": 24,
+        "createdAt": 1795419404755,
+        "updatedAt": 1795419404755
+      },
+      {
+        "id": "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+        "commandId": "send:progress-1",
+        "turnId": "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+        "role": "user",
+        "state": "completed",
+        "text": "STATUS 812f49ef-f7b4-446d-874e-9fb9bc109bc7 执行者最近的原话是什么？",
+        "sourceIds": [],
+        "sourceMessageIds": [],
+        "createdSeq": 26,
+        "createdAt": 1795419404761,
+        "updatedAt": 1795419404761
+      },
+      {
+        "id": "reply-4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+        "turnId": "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+        "role": "router",
+        "state": "completed",
+        "text": "执行者原话：正在读取分给我的本地资料。",
+        "sourceIds": [],
+        "sourceMessageIds": [
+          "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8"
+        ],
+        "createdSeq": 27,
+        "createdAt": 1795419404762,
+        "updatedAt": 1795419404882
+      }
+    ],
+    "edges": [
+      {
+        "id": "[\"assigned\",\"router\",\"812f49ef-f7b4-446d-874e-9fb9bc109bc7\"]",
+        "kind": "assigned",
+        "from": "router",
+        "to": "812f49ef-f7b4-446d-874e-9fb9bc109bc7"
+      },
+      {
+        "id": "[\"provided\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"812f49ef-f7b4-446d-874e-9fb9bc109bc7\"]",
+        "kind": "provided",
+        "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "to": "812f49ef-f7b4-446d-874e-9fb9bc109bc7"
+      },
+      {
+        "id": "[\"assigned\",\"812f49ef-f7b4-446d-874e-9fb9bc109bc7\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\"]",
+        "kind": "assigned",
+        "from": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "to": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a"
+      },
+      {
+        "id": "[\"provided\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\"]",
+        "kind": "provided",
+        "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "to": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a"
+      },
+      {
+        "id": "[\"workspace\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\",\"workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\"]",
+        "kind": "workspace",
+        "from": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "to": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a"
+      },
+      {
+        "id": "[\"provided\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"b4f95ce9-7716-45ff-a116-22dc552a3781\"]",
+        "kind": "provided",
+        "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "to": "b4f95ce9-7716-45ff-a116-22dc552a3781"
+      },
+      {
+        "id": "[\"assigned\",\"router\",\"b4f95ce9-7716-45ff-a116-22dc552a3781\"]",
+        "kind": "assigned",
+        "from": "router",
+        "to": "b4f95ce9-7716-45ff-a116-22dc552a3781"
+      },
+      {
+        "id": "[\"assigned\",\"b4f95ce9-7716-45ff-a116-22dc552a3781\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\"]",
+        "kind": "assigned",
+        "from": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "to": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e"
+      },
+      {
+        "id": "[\"provided\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\"]",
+        "kind": "provided",
+        "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "to": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e"
+      },
+      {
+        "id": "[\"workspace\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\",\"workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\"]",
+        "kind": "workspace",
+        "from": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "to": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e"
+      },
+      {
+        "id": "[\"consumes\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\"]",
+        "kind": "consumes",
+        "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "to": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a"
+      }
+    ],
+    "alerts": [],
+    "sessionId": "team-router",
+    "sources": [
+      {
+        "id": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+        "name": "input.txt",
+        "digest": "86c0298a323e18f9b98548997569f57a20095b6314d081a9f0ff87641f5cd207",
+        "bytes": 58,
+        "createdAt": 1795419404081
+      }
+    ]
+  },
+  "pushes": [
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419404933,
+        "data": {
+          "edge": {
+            "id": "[\"consumes\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\"]",
+            "kind": "consumes",
+            "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+            "to": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e"
+          }
+        },
+        "seq": 34
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419404935,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "attempt": {
+            "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "model",
+            "phaseSince": 1795419404935,
+            "lastActivityAt": 1795419404935,
+            "lastProgressAt": 1795419404757,
+            "repeatedOperations": 1,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404520,
+            "operationKey": "a0856c9a331b7d50090d5d738b414e3e2408a1ad9b8060b08fe11c6d75ee3a90"
+          }
+        },
+        "seq": 35
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419404948,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "attempt": {
+            "id": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "tool",
+            "phaseSince": 1795419404947,
+            "lastActivityAt": 1795419404947,
+            "lastProgressAt": 1795419404709,
+            "repeatedOperations": 1,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404455,
+            "operationKey": "f23ee7927b4ffaea2da1b3a8acad8db16eb43a60fd55f5a9721d76fa9a5169b3",
+            "tool": "write_artifact"
+          }
+        },
+        "seq": 36
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "operation.intent",
+        "at": 1795419404950,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "operation": {
+            "id": "write:911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "key": "write:report.md:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "kind": "artifact.write",
+            "target": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "details": {
+              "id": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+              "name": "report.md",
+              "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+              "consumes": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ],
+              "path": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd"
+            },
+            "status": "pending",
+            "createdAt": 1795419404950,
+            "updatedAt": 1795419404950
+          }
+        },
+        "seq": 37
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419404958,
+        "data": {
+          "edge": {
+            "id": "[\"produced\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\",\"911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd\"]",
+            "kind": "produced",
+            "from": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "to": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd"
+          }
+        },
+        "seq": 38
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419404959,
+        "data": {
+          "edge": {
+            "id": "[\"consumes\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd\"]",
+            "kind": "consumes",
+            "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+            "to": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd"
+          }
+        },
+        "seq": 39
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "artifact.published",
+        "at": 1795419404959,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "artifact": {
+            "id": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "name": "report.md",
+            "path": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "version": 1,
+            "consumes": [
+              "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+            ],
+            "createdAt": 1795419404958
+          }
+        },
+        "seq": 40
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "operation.receipt",
+        "at": 1795419404961,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "operation": {
+            "id": "write:911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "key": "write:report.md:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "kind": "artifact.write",
+            "target": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+            "details": {
+              "id": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+              "name": "report.md",
+              "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+              "consumes": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ],
+              "path": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd"
+            },
+            "status": "applied",
+            "createdAt": 1795419404950,
+            "updatedAt": 1795419404961,
+            "evidence": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137"
+          }
+        },
+        "seq": 41
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419404963,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "attempt": {
+            "id": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "model",
+            "phaseSince": 1795419404963,
+            "lastActivityAt": 1795419404963,
+            "lastProgressAt": 1795419404963,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404455
+          }
+        },
+        "seq": 42
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419405013,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "attempt": {
+            "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "tool",
+            "phaseSince": 1795419405013,
+            "lastActivityAt": 1795419405013,
+            "lastProgressAt": 1795419404757,
+            "repeatedOperations": 1,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404520,
+            "operationKey": "f23ee7927b4ffaea2da1b3a8acad8db16eb43a60fd55f5a9721d76fa9a5169b3",
+            "tool": "write_artifact"
+          }
+        },
+        "seq": 43
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "operation.intent",
+        "at": 1795419405016,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "operation": {
+            "id": "write:662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "key": "write:report.md:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "kind": "artifact.write",
+            "target": "artifacts/662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "details": {
+              "id": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+              "name": "report.md",
+              "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+              "consumes": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ],
+              "path": "artifacts/662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99"
+            },
+            "status": "pending",
+            "createdAt": 1795419405016,
+            "updatedAt": 1795419405016
+          }
+        },
+        "seq": 44
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419405024,
+        "data": {
+          "edge": {
+            "id": "[\"produced\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\",\"662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99\"]",
+            "kind": "produced",
+            "from": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "to": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99"
+          }
+        },
+        "seq": 45
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419405025,
+        "data": {
+          "edge": {
+            "id": "[\"consumes\",\"e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349\",\"662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99\"]",
+            "kind": "consumes",
+            "from": "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349",
+            "to": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99"
+          }
+        },
+        "seq": 46
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "artifact.published",
+        "at": 1795419405025,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "artifact": {
+            "id": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "name": "report.md",
+            "path": "artifacts/662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "version": 1,
+            "consumes": [
+              "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+            ],
+            "createdAt": 1795419405024
+          }
+        },
+        "seq": 47
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "operation.receipt",
+        "at": 1795419405027,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "operation": {
+            "id": "write:662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "key": "write:report.md:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+            "kind": "artifact.write",
+            "target": "artifacts/662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+            "details": {
+              "id": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99",
+              "name": "report.md",
+              "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+              "consumes": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ],
+              "path": "artifacts/662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99"
+            },
+            "status": "applied",
+            "createdAt": 1795419405016,
+            "updatedAt": 1795419405027,
+            "evidence": "662e40617c7f4032f8c6f2a9e15103de557264887143668887bddaa53810ee99:437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137"
+          }
+        },
+        "seq": 48
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419405029,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "attempt": {
+            "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "model",
+            "phaseSince": 1795419405029,
+            "lastActivityAt": 1795419405029,
+            "lastProgressAt": 1795419405029,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404520
+          }
+        },
+        "seq": 49
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419405035,
+        "data": {
+          "edge": {
+            "id": "[\"inspected\",\"watchdog\",\"dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a\"]",
+            "kind": "inspected",
+            "from": "watchdog",
+            "to": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a"
+          }
+        },
+        "seq": 50
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "edge.added",
+        "at": 1795419405035,
+        "data": {
+          "edge": {
+            "id": "[\"inspected\",\"watchdog\",\"2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e\"]",
+            "kind": "inspected",
+            "from": "watchdog",
+            "to": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e"
+          }
+        },
+        "seq": 51
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "message.updated",
+        "at": 1795419405041,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "message": {
+            "id": "worker-dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "role": "worker",
+            "state": "streaming",
+            "text": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "sourceIds": [],
+            "sourceMessageIds": [],
+            "createdSeq": 22,
+            "createdAt": 1795419404706,
+            "updatedAt": 1795419405041
+          }
+        },
+        "seq": 52
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419405043,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "attempt": {
+            "id": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "model",
+            "phaseSince": 1795419404963,
+            "lastActivityAt": 1795419405043,
+            "lastProgressAt": 1795419405043,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404455
+          }
+        },
+        "seq": 53
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "message.updated",
+        "at": 1795419405051,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "message": {
+            "id": "worker-dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "role": "worker",
+            "state": "completed",
+            "text": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "sourceIds": [],
+            "sourceMessageIds": [],
+            "createdSeq": 22,
+            "createdAt": 1795419404706,
+            "updatedAt": 1795419405050
+          }
+        },
+        "seq": 54
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.finished",
+        "at": 1795419405053,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+        "data": {
+          "attempt": {
+            "id": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "generation": 1,
+            "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "completed",
+            "phase": "model",
+            "phaseSince": 1795419404963,
+            "lastActivityAt": 1795419405043,
+            "lastProgressAt": 1795419405043,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404455,
+            "summary": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "endedAt": 1795419405053
+          }
+        },
+        "seq": 55
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "task.status",
+        "at": 1795419405054,
+        "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+        "data": {
+          "task": {
+            "id": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+            "title": "资料核对 1",
+            "instructions": "读取附件，摘录真实内容并写入 report.md。",
+            "status": "completed",
+            "priority": 0,
+            "outputName": "report.md",
+            "limits": {
+              "maxParallel": 1
+            },
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "generation": 1,
+            "dependencies": [],
+            "inputArtifactIds": [],
+            "sourceMessageId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+            "sourceIds": [
+              "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+            ],
+            "createdAt": 1795419404443,
+            "updatedAt": 1795419405054,
+            "summary": "正在读取分给我的本地资料。\n已登记测试所得文件。"
+          }
+        },
+        "seq": 56
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "message.updated",
+        "at": 1795419405081,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "message": {
+            "id": "worker-2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "role": "worker",
+            "state": "streaming",
+            "text": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "sourceIds": [],
+            "sourceMessageIds": [],
+            "createdSeq": 24,
+            "createdAt": 1795419404755,
+            "updatedAt": 1795419405081
+          }
+        },
+        "seq": 57
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.activity",
+        "at": 1795419405082,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "attempt": {
+            "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "running",
+            "phase": "model",
+            "phaseSince": 1795419405029,
+            "lastActivityAt": 1795419405082,
+            "lastProgressAt": 1795419405082,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404520
+          }
+        },
+        "seq": 58
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "message.updated",
+        "at": 1795419405089,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "message": {
+            "id": "worker-2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "role": "worker",
+            "state": "completed",
+            "text": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "sourceIds": [],
+            "sourceMessageIds": [],
+            "createdSeq": 24,
+            "createdAt": 1795419404755,
+            "updatedAt": 1795419405089
+          }
+        },
+        "seq": 59
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "attempt.finished",
+        "at": 1795419405090,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+        "data": {
+          "attempt": {
+            "id": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "attemptId": "2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "generation": 1,
+            "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "role": "worker",
+            "model": "df-cebf16b11/team-fixture",
+            "workspace": "workspaces/2d7f156b9cf499548761e0c00b823c0db35128e0a3e8b7439b8a2138a090a75e",
+            "scope": {
+              "readArtifactIds": [],
+              "readSourceIds": [
+                "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+              ]
+            },
+            "status": "completed",
+            "phase": "model",
+            "phaseSince": 1795419405029,
+            "lastActivityAt": 1795419405082,
+            "lastProgressAt": 1795419405082,
+            "repeatedOperations": 0,
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "startedAt": 1795419404520,
+            "summary": "正在读取分给我的本地资料。\n已登记测试所得文件。",
+            "endedAt": 1795419405090
+          }
+        },
+        "seq": 60
+      }
+    },
+    {
+      "event": "modules.team.event",
+      "id": "super-agent-team",
+      "record": {
+        "version": 1,
+        "type": "task.status",
+        "at": 1795419405091,
+        "taskId": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+        "data": {
+          "task": {
+            "id": "b4f95ce9-7716-45ff-a116-22dc552a3781",
+            "title": "资料核对 2",
+            "instructions": "读取附件，摘录真实内容并写入 report.md。",
+            "status": "completed",
+            "priority": 0,
+            "outputName": "report.md",
+            "limits": {
+              "maxParallel": 1
+            },
+            "usage": {
+              "tokens": 0,
+              "costMicros": 0,
+              "rounds": 0
+            },
+            "generation": 1,
+            "dependencies": [],
+            "inputArtifactIds": [],
+            "sourceMessageId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+            "sourceIds": [
+              "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+            ],
+            "createdAt": 1795419404513,
+            "updatedAt": 1795419405091,
+            "summary": "正在读取分给我的本地资料。\n已登记测试所得文件。"
+          }
+        },
+        "seq": 61
+      }
+    }
+  ],
+  "calls": [
+    {
+      "method": "plugins.install",
+      "params": {
+        "id": "super-agent-team"
+      },
+      "active": {
+        "id": "super-agent-team",
+        "title": "超级 Agent 团队",
+        "description": "在同一个对话里交办任务、查进度和领取成果。",
+        "packageName": "dreamflutter-super-agent-team",
+        "source": "梦蝶适配",
+        "dshVersion": "0.2.2-rc.5",
+        "kind": "catalog",
+        "version": "1.0.0",
+        "installedVersion": "1.0.0",
+        "installed": true,
+        "enabled": true,
+        "active": true,
+        "restartRequired": false,
+        "module": {
+          "id": "super-agent-team",
+          "view": "super-agent-team"
+        },
+        "dataInterfaces": {
+          "version": 1,
+          "visibility": "module",
+          "exports": [],
+          "imports": []
+        },
+        "conversation": {
+          "version": 1,
+          "protocol": "custom",
+          "runtime": {
+            "id": "dsh-super-agent-team",
+            "version": "0.2.2-rc.5"
+          },
+          "defaultResourceId": "module",
+          "memory": "required",
+          "memoryAvailable": true
+        }
+      }
+    },
+    {
+      "action": "send",
+      "params": {
+        "commandId": "dispatch-1",
+        "text": "派两个 Worker 分别核对资料并各交一份报告。",
+        "sourceIds": [
+          "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+        ]
+      },
+      "result": {
+        "version": 1,
+        "sessionId": "team-router",
+        "turnId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918",
+        "messageId": "a3e5fcf36f0f93ae154f92018de882e332c5dc35f3452c0b0b337e95b38cd918"
+      }
+    },
+    {
+      "action": "message",
+      "result": {
+        "version": 1,
+        "message": {
+          "id": "reply-4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+          "turnId": "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8",
+          "role": "router",
+          "state": "completed",
+          "text": "执行者原话：正在读取分给我的本地资料。",
+          "sourceIds": [],
+          "sourceMessageIds": [
+            "4109c012106a3bb4fc2ef8872232ec94112b0f67f0c5d424356c781f5fa994e8"
+          ],
+          "createdSeq": 27,
+          "createdAt": 1795419404762,
+          "updatedAt": 1795419404882
+        }
+      }
+    },
+    {
+      "action": "artifact",
+      "result": {
+        "version": 1,
+        "artifact": {
+          "id": "911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+          "taskId": "812f49ef-f7b4-446d-874e-9fb9bc109bc7",
+          "attemptId": "dd1848f725acf526d8117bd9670e4b60f764d713b4f25232742e9e140a8b2a4a",
+          "name": "report.md",
+          "path": "artifacts/911793c81e34860e6158ce15d6a947194cc17cc8ca30e9ddb6966be90eae58bd",
+          "digest": "437619a31b736eb3563bb07d8962f26bea9ddfbfccd360fcc92da6b097878137",
+          "version": 1,
+          "consumes": [
+            "e048075822905573993626029d89d4427c3d0b9f0d360197465258dce5045349"
+          ],
+          "createdAt": 1795419404958
+        },
+        "content": "资料原文编号 129d396b-43c5-481d-ab79-4e5f45e21cdb"
+      }
+    }
+  ],
+  "expected": {
+    "cursor": 61,
+    "completedTasks": 2,
+    "deliverables": 2
+  }
+}

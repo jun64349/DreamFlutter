@@ -1,16 +1,14 @@
 import { execFile, spawn } from "node:child_process";
-import { appendFileSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, lstatSync, writeFileSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import WebSocket from "ws";
-import { pidAlive } from "../instance.ts";
 import { runWsl } from "../sandbox/sandbox.ts";
 import { appContainerProvisioned, removeAppContainerProfile } from "../sandbox/appcontainer.ts";
 import { compatibleParent, gitWorkspaceRoot, ownsGitWorkspace, type GitWorkspacePlacement } from "../sandbox/appcontainer-placements.ts";
 import { quarantine, type UninstallDeps } from "./cleanup.ts";
 import { safePath, systemProtectedPaths } from "./plan.ts";
+import { stopCore } from "./stop-core.ts";
 
 const exec = promisify(execFile);
 
@@ -35,32 +33,6 @@ export async function retireGitWorkspace(dataDir: string, entry: GitWorkspacePla
 	if (await appContainerProvisioned(config)) await removeAppContainerProfile(config);
 }
 const ps = join(process.env.SystemRoot ?? "C:\\Windows", "System32/WindowsPowerShell/v1.0/powershell.exe");
-
-export async function stopCore(dataDir: string): Promise<void> {
-	const file = join(dataDir, "core.lock");
-	safePath(file);
-	if (!lstatSync(file, { throwIfNoEntry: false })) return;
-	const pid = Number(readFileSync(file, "utf8").trim());
-	if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("invalid_lock");
-	if (!pidAlive(pid)) return;
-	const infoFile = join(dataDir, "core.json");
-	safePath(infoFile);
-	const info = JSON.parse(readFileSync(infoFile, "utf8"));
-	if (info.pid !== pid || !Number.isInteger(info.port) || info.port < 1 || info.port > 65535 ||
-		typeof info.token !== "string" || !/^[a-f0-9]{64}$/i.test(info.token)) throw new Error("unverified_core");
-	const socket = new WebSocket(`ws://127.0.0.1:${info.port}`, {
-		headers: { Authorization: `Bearer ${info.token}` }, handshakeTimeout: 1000, maxPayload: 4096,
-	});
-	socket.on("error", () => {});
-	socket.once("open", () => socket.send(JSON.stringify({ id: 1, method: "core.shutdown", params: {} }), () => {}));
-	try {
-		for (let i = 0; i < 30; i++) {
-			if (!pidAlive(pid) || !lstatSync(file, { throwIfNoEntry: false })) return;
-			await delay(100);
-		}
-		throw new Error("core_still_running");
-	} finally { socket.terminate(); }
-}
 
 export async function registeredDisk(distro: string): Promise<string | undefined> {
 	const key = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss";
@@ -161,6 +133,9 @@ foreach ($item in $data.targets) {
 				else reject(new Error("bulk_cleanup_failed"));
 			});
 		});
+		if (waitForCleanup && pending.some(item => lstatSync(item.directory, { throwIfNoEntry: false }))) {
+			throw new Error("bulk_cleanup_incomplete");
+		}
 	};
 	return { deps, finish };
 }

@@ -64,7 +64,15 @@ try {
   assert.equal(status.application.build, build.build);
   assert.equal(status.publicUpdatesEnabled, false);
   await assert.rejects(call("updates.check"), { code: "unavailable" });
-  assert.deepEqual((await call("plugins.list")).plugins.map(plugin => plugin.id).sort(), ["butterfly", "memory", "workbench"]);
+  const { plugins } = await call("plugins.list");
+  assert.deepEqual(plugins.filter(plugin => plugin.kind === "system").map(plugin => plugin.id).sort(), ["butterfly", "memory", "workbench"]);
+  const teamManifest = join(installed, "core", "src", "dsh", "plugins", "packages", "super-agent-team", "manifest.ts");
+  const hasTeam = await readFile(teamManifest).then(() => true, error => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  });
+  assert.deepEqual(plugins.filter(plugin => plugin.kind === "catalog").map(plugin => [plugin.id, plugin.installed]),
+    hasTeam ? [["super-agent-team", false]] : []);
   if (phase === "first") {
     const workspace = resolve(testRoot, "workspace");
     await mkdir(workspace);

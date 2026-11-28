@@ -39,8 +39,9 @@ Object.assign(env, { APPDATA: root, LOCALAPPDATA: root, USERPROFILE: root, HOME:
 
 async function listPlugins(rpc) {
   const { plugins } = await rpc("plugins.list");
-  assert.ok(plugins.every(plugin => plugin.kind === "system"));
-  assert.deepEqual(plugins.map(plugin => plugin.id).sort(), ["butterfly", "memory", "workbench"]);
+  assert.deepEqual(plugins.filter(plugin => plugin.kind === "system").map(plugin => plugin.id).sort(), ["butterfly", "memory", "workbench"]);
+  const catalog = plugins.filter(plugin => plugin.kind === "catalog");
+  assert.deepEqual(catalog.map(plugin => [plugin.id, plugin.installed, plugin.active]), [["super-agent-team", false, false]]);
   return plugins;
 }
 
