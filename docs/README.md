@@ -1,6 +1,6 @@
 # DreamFlutter 文档总目录
 
-当前 Windows 分支在 Preview 3 的纯净基线上交付首个团队套件，使用入口见 [Preview 4 试用说明](releases/v2.0.0-preview.4.md)。[当前交接](HANDOFF.md) · [团队后端与前端交接](design/super-agent-team-frontend.md) · [窗口与设置接入规范](design/plugin-frontend-adaptation.md)
+当前 Windows 分支在 Preview 3 的纯净基线上交付首个团队套件，最新修正说明见 [Preview 5](releases/v2.0.0-preview.5.md) 与 [Preview 4 试用说明](releases/v2.0.0-preview.4.md)。[当前交接](HANDOFF.md) · [团队后端与前端交接](design/super-agent-team-frontend.md) · [窗口与设置接入规范](design/plugin-frontend-adaptation.md)
 
 按「要做什么」找：接手开发先看第一组；查某个功能怎么设计、怎么调用看第二、三组；查以前为什么这么定看最后几组。
 
@@ -15,6 +15,8 @@
 | [Windows 2.0.0-preview.1](releases/v2.0.0-preview.1.md) | 科研资料整理、出处回查、模块同步和实验对照的使用说明 |
 | [Windows 2.0.0-preview.2](releases/v2.0.0-preview.2.md) | 模块切换、各模块侧栏与全局入口 |
 | [Windows 2.0.0-preview.3](releases/v2.0.0-preview.3.md) | 报告追问、学习资料联动、默认能力、工作台与蝶君启停 |
+| [Windows 2.0.0-preview.4](releases/v2.0.0-preview.4.md) | 超级 Agent 团队试用说明（[开发交接](releases/v2.0.0-preview.4-handoff.md)） |
+| [Windows 2.0.0-preview.5](releases/v2.0.0-preview.5.md) | 团队构建 35–37 修正：截图粘贴、全文导入、模型继承、重试与停靠 |
 | [产品模块接口与联动](api/module-interfaces.md) | 给开发 Agent 的接口分类、数据归属、能力发现、预留标注、报文与联调步骤 |
 | [roadmap.md](roadmap.md) | 路线图：页首★节是到 1.0 的最后路线（必须照做），后面是各版本范围和 1.0 之后的方向 |
 | [dev-guide.md](dev-guide.md) | 开发规范：怎么测、怎么打包、怎么交付 |
@@ -57,7 +59,9 @@
 
 按版本号命名，正式发布、候选包（`-test.N`）和验证回执都在这里：
 
-- 1.0 预览版与内测：[v1.0.0-preview.2](releases/v1.0.0-preview.2.md)（最新）、[v1.0.0-preview.1](releases/v1.0.0-preview.1.md)、[macOS 内测版使用说明](releases/macos-beta-guide.md)
+- 2.0 预览版：[v2.0.0-preview.5](releases/v2.0.0-preview.5.md)（最新，构建 35–37）、[v2.0.0-preview.4](releases/v2.0.0-preview.4.md)（[交接](releases/v2.0.0-preview.4-handoff.md)）、[v2.0.0-preview.3](releases/v2.0.0-preview.3.md)、[v2.0.0-preview.2](releases/v2.0.0-preview.2.md)、[v2.0.0-preview.1](releases/v2.0.0-preview.1.md)
+- 1.x Windows 迁移：[V1.4.0](releases/v1.4.0.md)、[V1.1.0](releases/v1.1.0.md)
+- 1.0 预览版与内测：[v1.0.0-preview.2](releases/v1.0.0-preview.2.md)（GitHub Releases 最新）、[v1.0.0-preview.1](releases/v1.0.0-preview.1.md)、[macOS 内测版使用说明](releases/macos-beta-guide.md)
 - 0.13 验证：[真实任务验证计划](releases/v0.13-真实任务验证计划.md) / [回执](releases/v0.13-真实任务验证回执.md)、[安装升级验证计划](releases/v0.13.1-安装升级验证计划.md) / [回执](releases/v0.13.1-安装升级验证回执.md)、[性能与包体回执](releases/v0.13.2-性能与包体回执.md)
 - 更早：0.12（`v0.12*`）、0.8（`v0.8*`）、0.5–0.7、0.2–0.4（`v0.x-release-notes`）。
 
